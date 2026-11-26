@@ -2,12 +2,151 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/child_switcher_bar.dart';
 import '../../../../core/widgets/shimmer_loading.dart';
 import '../../../../features/auth/presentation/providers/auth_provider.dart';
-import '../../../../core/widgets/child_switcher_bar.dart';
-import '../providers/schedule_provider.dart';
-import '../../data/models/schedule_model.dart';
 import '../../../../features/class/data/repositories/admin_repository.dart';
+import '../../data/models/schedule_model.dart';
+import '../providers/schedule_provider.dart';
+
+class _SlotPalette {
+  final String key;
+  final Color accent;
+  final Color bg;
+  final Color border;
+  final Color text;
+
+  const _SlotPalette({
+    required this.key,
+    required this.accent,
+    required this.bg,
+    required this.border,
+    required this.text,
+  });
+}
+
+const List<_SlotPalette> _slotPalettes = [
+  _SlotPalette(
+    key: 'teal',
+    accent: Color(0xFF0D655D),
+    bg: Color(0xFFE6F4F1),
+    border: Color(0xFF99D5C9),
+    text: Color(0xFF09453F),
+  ),
+  _SlotPalette(
+    key: 'indigo',
+    accent: Color(0xFF4338CA),
+    bg: Color(0xFFEEF0FF),
+    border: Color(0xFFB8C0F7),
+    text: Color(0xFF2B2487),
+  ),
+  _SlotPalette(
+    key: 'amber',
+    accent: Color(0xFFB45309),
+    bg: Color(0xFFFEF5E3),
+    border: Color(0xFFF3CB83),
+    text: Color(0xFF78350F),
+  ),
+  _SlotPalette(
+    key: 'rose',
+    accent: Color(0xFFBE123C),
+    bg: Color(0xFFFFF0F3),
+    border: Color(0xFFF5B5C5),
+    text: Color(0xFF881337),
+  ),
+  _SlotPalette(
+    key: 'emerald',
+    accent: Color(0xFF047857),
+    bg: Color(0xFFE8F7F0),
+    border: Color(0xFF9EDBBF),
+    text: Color(0xFF064E3B),
+  ),
+  _SlotPalette(
+    key: 'sky',
+    accent: Color(0xFF0369A1),
+    bg: Color(0xFFEBF6FE),
+    border: Color(0xFF9FD3F4),
+    text: Color(0xFF0C4A6E),
+  ),
+  _SlotPalette(
+    key: 'violet',
+    accent: Color(0xFF6D28D9),
+    bg: Color(0xFFF4EEFF),
+    border: Color(0xFFCBB5F7),
+    text: Color(0xFF4C1D95),
+  ),
+  _SlotPalette(
+    key: 'orange',
+    accent: Color(0xFFC2410C),
+    bg: Color(0xFFFFF2EB),
+    border: Color(0xFFF7C2A3),
+    text: Color(0xFF7C2D12),
+  ),
+  _SlotPalette(
+    key: 'cyan',
+    accent: Color(0xFF0E7490),
+    bg: Color(0xFFE8F8FB),
+    border: Color(0xFF9CDCE8),
+    text: Color(0xFF164E63),
+  ),
+  _SlotPalette(
+    key: 'slate',
+    accent: Color(0xFF334155),
+    bg: Color(0xFFF1F5F9),
+    border: Color(0xFFCBD5E1),
+    text: Color(0xFF1E293B),
+  ),
+];
+
+_SlotPalette _resolvePalette(String courseName, String? explicitColor) {
+  final cleaned = explicitColor?.trim().toLowerCase();
+  if (cleaned != null && cleaned.isNotEmpty) {
+    for (final p in _slotPalettes) {
+      if (p.key == cleaned) return p;
+    }
+    if (RegExp(r'^#[0-9a-f]{6}$').hasMatch(cleaned)) {
+      final value = int.parse(cleaned.substring(1), radix: 16);
+      final accent = Color(0xFF000000 | value);
+      return _SlotPalette(
+        key: cleaned,
+        accent: accent,
+        bg: accent.withValues(alpha: 0.12),
+        border: accent.withValues(alpha: 0.38),
+        text: const Color(0xFF18302E),
+      );
+    }
+  }
+  var hash = 0;
+  final normalized = courseName.trim().toLowerCase();
+  for (var i = 0; i < normalized.length; i++) {
+    hash = (hash * 31 + normalized.codeUnitAt(i)) & 0x7FFFFFFF;
+  }
+  return _slotPalettes[hash % _slotPalettes.length];
+}
+
+int _timeToMinutes(String hhmm) {
+  final parts = hhmm.split(':');
+  if (parts.length != 2) return 8 * 60;
+  final h = int.tryParse(parts[0]) ?? 8;
+  final m = int.tryParse(parts[1]) ?? 0;
+  return h * 60 + m;
+}
+
+int _weekdayFromDate(DateTime dt) => (dt.weekday + 6) % 7;
+
+enum _WeekPreset { sunThu, monFri, monSat }
+
+class _DayColumn {
+  final int dayOfWeek;
+  final DateTime date;
+  final String dateIso;
+
+  const _DayColumn({
+    required this.dayOfWeek,
+    required this.date,
+    required this.dateIso,
+  });
+}
 
 class ScheduleScreen extends ConsumerStatefulWidget {
   final String classId;
@@ -24,6 +163,7 @@ class ScheduleScreen extends ConsumerStatefulWidget {
 }
 
 class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
+  static const _daysShort = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
   static const _daysFull = [
     'Lundi',
     'Mardi',
@@ -31,8 +171,92 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     'Jeudi',
     'Vendredi',
     'Samedi',
-    'Dimanche'
+    'Dimanche',
   ];
+
+  bool _weekView = true;
+  DateTime _anchorDate = DateTime.now();
+  _WeekPreset? _presetOverride;
+
+  final ScrollController _vTimeCtrl = ScrollController();
+  final ScrollController _vGridCtrl = ScrollController();
+  bool _syncingScroll = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _vGridCtrl.addListener(() {
+      if (_syncingScroll) return;
+      _syncingScroll = true;
+      if (_vTimeCtrl.hasClients) {
+        _vTimeCtrl.jumpTo(_vGridCtrl.offset);
+      }
+      _syncingScroll = false;
+    });
+    _vTimeCtrl.addListener(() {
+      if (_syncingScroll) return;
+      _syncingScroll = true;
+      if (_vGridCtrl.hasClients) {
+        _vGridCtrl.jumpTo(_vTimeCtrl.offset);
+      }
+      _syncingScroll = false;
+    });
+  }
+
+  @override
+  void dispose() {
+    _vTimeCtrl.dispose();
+    _vGridCtrl.dispose();
+    super.dispose();
+  }
+
+  _WeekPreset _inferPreset(List<ScheduleSlotModel> slots) {
+    final days = slots.map((s) => s.dayOfWeek).toSet();
+    if (days.contains(6) && !days.contains(4)) return _WeekPreset.sunThu;
+    if (days.contains(5)) return _WeekPreset.monSat;
+    return _WeekPreset.sunThu;
+  }
+
+  List<_DayColumn> _buildColumns(
+    List<ScheduleSlotModel> slots,
+    _WeekPreset preset,
+  ) {
+    final startsOnSunday = preset == _WeekPreset.sunThu;
+    final startWeekday = startsOnSunday ? 6 : 0;
+    final anchorWeekday = _weekdayFromDate(_anchorDate);
+    final diff = (anchorWeekday - startWeekday + 7) % 7;
+    final weekStart = DateTime(
+      _anchorDate.year,
+      _anchorDate.month,
+      _anchorDate.day,
+    ).subtract(Duration(days: diff));
+
+    final daySet = <int>{
+      if (preset == _WeekPreset.sunThu) ...[6, 0, 1, 2, 3],
+      if (preset == _WeekPreset.monFri) ...[0, 1, 2, 3, 4],
+      if (preset == _WeekPreset.monSat) ...[0, 1, 2, 3, 4, 5],
+      for (final s in slots) s.dayOfWeek,
+      if (_weekView)
+        for (final s in slots)
+          for (final c in s.cancellations)
+            if (c.replacementDate != null && c.replacementDate!.isNotEmpty)
+              _weekdayFromDate(DateTime.parse(c.replacementDate!)),
+    };
+
+    final ordered = startsOnSunday
+        ? [6, 0, 1, 2, 3, 4, 5]
+        : [0, 1, 2, 3, 4, 5, 6];
+
+    return ordered.where(daySet.contains).map((day) {
+      final offset = (day - startWeekday + 7) % 7;
+      final dt = weekStart.add(Duration(days: offset));
+      return _DayColumn(
+        dayOfWeek: day,
+        date: dt,
+        dateIso: DateFormat('yyyy-MM-dd').format(dt),
+      );
+    }).toList();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -44,15 +268,15 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     final isTeacher = role == 'teacher';
     final colors = context.appColors;
 
-    // Show snackbar on success/error
     ref.listen(scheduleProvider(widget.classId), (prev, next) {
-      if (next.successMessage != null) {
+      if (next.successMessage != null &&
+          next.successMessage != prev?.successMessage) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(next.successMessage!),
           backgroundColor: colors.successGreen,
         ));
       }
-      if (next.error != null) {
+      if (next.error != null && next.error != prev?.error) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(next.error!),
           backgroundColor: colors.dangerRed,
@@ -83,13 +307,13 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
             IconButton(
               icon: const Icon(Icons.add_circle_outline),
               tooltip: 'Ajouter un créneau',
-              onPressed: () => _showSlotDialog(context, ref, canManage: true),
+              onPressed: () => _showSlotDialog(context, ref),
             ),
         ],
       ),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 800),
+          constraints: const BoxConstraints(maxWidth: 1000),
           child: Column(
             children: [
               if (role == 'parent') const ChildSwitcherBar(),
@@ -98,8 +322,14 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                     ? const ShimmerList(showAvatar: false)
                     : state.slots.isEmpty
                         ? _emptyState()
-                        : _buildWeekView(
-                            context, ref, state, canManage, isTeacher, userId),
+                        : _buildWeeklyGrid(
+                            context,
+                            ref,
+                            state,
+                            canManage,
+                            isTeacher,
+                            userId,
+                          ),
               ),
             ],
           ),
@@ -111,24 +341,29 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   Widget _emptyState() {
     final colors = context.appColors;
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.calendar_today_outlined,
-              size: 64, color: colors.mutedText.withValues(alpha: 0.35)),
-          const SizedBox(height: 16),
-          Text('Aucun créneau défini',
-              style: TextStyle(fontSize: 16, color: colors.mutedText)),
-          const SizedBox(height: 8),
-          Text('La direction peut ajouter des créneaux via le bouton +',
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.calendar_today_outlined,
+                size: 64, color: colors.mutedText.withValues(alpha: 0.35)),
+            const SizedBox(height: 16),
+            Text('Aucun créneau défini',
+                style: TextStyle(fontSize: 16, color: colors.mutedText)),
+            const SizedBox(height: 8),
+            Text(
+              'La direction peut ajouter des créneaux via le bouton +',
               style: TextStyle(fontSize: 13, color: colors.mutedText),
-              textAlign: TextAlign.center),
-        ],
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildWeekView(
+  Widget _buildWeeklyGrid(
     BuildContext context,
     WidgetRef ref,
     ScheduleState state,
@@ -137,73 +372,666 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     String userId,
   ) {
     final colors = context.appColors;
-    final byDay = state.byDay;
-    // Show Mon-Sat (0-5) by default, but if Sunday (6) has slots, include it.
-    final hasSunday = byDay.containsKey(6);
-    final tabsCount = hasSunday ? 7 : 6;
-    final activeDays = List.generate(tabsCount, (i) => i);
+    final slots = state.slots;
+    final preset = _presetOverride ?? _inferPreset(slots);
+    final columns = _buildColumns(slots, preset);
+    final todayIso = DateFormat('yyyy-MM-dd').format(DateTime.now());
 
-    return DefaultTabController(
-      length: tabsCount,
-      child: Column(
+    int minHour = 8;
+    int maxHour = 16;
+    for (final s in slots) {
+      final sh = _timeToMinutes(s.startTime) ~/ 60;
+      final eh = (_timeToMinutes(s.endTime) + 59) ~/ 60;
+      if (sh < minHour) minHour = sh;
+      if (eh > maxHour) maxHour = eh;
+      for (final c in s.cancellations) {
+        if (c.replacementStartTime != null && c.replacementEndTime != null) {
+          final rsh = _timeToMinutes(c.replacementStartTime!) ~/ 60;
+          final reh = (_timeToMinutes(c.replacementEndTime!) + 59) ~/ 60;
+          if (rsh < minHour) minHour = rsh;
+          if (reh > maxHour) maxHour = reh;
+        }
+      }
+    }
+    minHour = minHour.clamp(6, 20);
+    maxHour = maxHour.clamp(minHour + 4, 22);
+    const double hourHeight = 72.0;
+    const double timeColWidth = 56.0;
+    const double dayColWidth = 148.0;
+    final totalHeight = (maxHour - minHour) * hourHeight;
+
+    final semesterName = slots
+        .map((s) => s.semesterName)
+        .firstWhere((n) => n != null && n.isNotEmpty, orElse: () => null);
+
+    // Upcoming cancellations/replacements
+    final upcomingChanges = <({ScheduleSlotModel slot, CancellationModel c})>[];
+    for (final s in slots) {
+      for (final c in s.cancellations) {
+        if (c.cancelledDate.compareTo(todayIso) >= 0 ||
+            (c.replacementDate != null &&
+                c.replacementDate!.compareTo(todayIso) >= 0)) {
+          upcomingChanges.add((slot: s, c: c));
+        }
+      }
+    }
+    upcomingChanges
+        .sort((a, b) => a.c.cancelledDate.compareTo(b.c.cancelledDate));
+
+    final weekRangeText = columns.isEmpty
+        ? ''
+        : '${DateFormat('d MMM', 'fr').format(columns.first.date)} – ${DateFormat('d MMM', 'fr').format(columns.last.date)}';
+
+    // Distinct subject colors for legend
+    final legendEntries = <String, _SlotPalette>{};
+    for (final s in slots) {
+      legendEntries.putIfAbsent(
+        s.courseName,
+        () => _resolvePalette(s.courseName, s.color),
+      );
+    }
+
+    return Column(
+      children: [
+        // Trimester fixed banner + controls
+        Container(
+          color: colors.cardBg,
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: colors.tealDark.withValues(alpha: 0.09),
+                  borderRadius: BorderRadius.circular(10),
+                  border:
+                      Border.all(color: colors.tealDark.withValues(alpha: 0.2)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.event_repeat, size: 16, color: colors.tealDark),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        semesterName != null
+                            ? 'Planning fixe — $semesterName (identique chaque semaine)'
+                            : 'Planning fixe du trimestre (identique chaque semaine)',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: colors.tealDark,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    SegmentedButton<bool>(
+                      segments: const [
+                        ButtonSegment(value: true, label: Text('Semaine')),
+                        ButtonSegment(value: false, label: Text('Modèle fixe')),
+                      ],
+                      selected: {_weekView},
+                      onSelectionChanged: (sel) =>
+                          setState(() => _weekView = sel.first),
+                      style: ButtonStyle(
+                        visualDensity: VisualDensity.compact,
+                        textStyle: WidgetStateProperty.all(
+                          const TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
+                    if (_weekView) ...[
+                      const SizedBox(width: 8),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.chevron_left),
+                        onPressed: () => setState(() => _anchorDate =
+                            _anchorDate.subtract(const Duration(days: 7))),
+                      ),
+                      TextButton(
+                        onPressed: () =>
+                            setState(() => _anchorDate = DateTime.now()),
+                        child: Text(
+                          weekRangeText,
+                          style: const TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.chevron_right),
+                        onPressed: () => setState(() => _anchorDate =
+                            _anchorDate.add(const Duration(days: 7))),
+                      ),
+                    ],
+                    const SizedBox(width: 8),
+                    DropdownButton<_WeekPreset>(
+                      value: preset,
+                      underline: const SizedBox.shrink(),
+                      isDense: true,
+                      items: const [
+                        DropdownMenuItem(
+                            value: _WeekPreset.sunThu,
+                            child: Text('Dim–Jeu',
+                                style: TextStyle(fontSize: 12))),
+                        DropdownMenuItem(
+                            value: _WeekPreset.monFri,
+                            child: Text('Lun–Ven',
+                                style: TextStyle(fontSize: 12))),
+                        DropdownMenuItem(
+                            value: _WeekPreset.monSat,
+                            child: Text('Lun–Sam',
+                                style: TextStyle(fontSize: 12))),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) setState(() => _presetOverride = v);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              if (legendEntries.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: legendEntries.entries.map((entry) {
+                      final p = entry.value;
+                      return Container(
+                        margin: const EdgeInsetsDirectional.only(end: 6),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: p.bg,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: p.border),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                  color: p.accent, shape: BoxShape.circle),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              entry.key,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: p.text,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ],
+              if (upcomingChanges.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: colors.dangerRed.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                        color: colors.dangerRed.withValues(alpha: 0.25)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Absences & remplacements à venir (${upcomingChanges.length})',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: colors.dangerRed,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      ...upcomingChanges.take(3).map((item) {
+                        final rep = item.c.hasReplacement
+                            ? ' → Remplacé le ${DateFormat('dd/MM').format(DateTime.parse(item.c.replacementDate!))} (${item.c.replacementStartTime ?? item.slot.startTime})'
+                            : ' (sans remplacement)';
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            '• ${item.slot.courseName} le ${DateFormat('dd/MM').format(DateTime.parse(item.c.cancelledDate))}$rep',
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+
+        // Grid: Days as Columns, Hours as Rows
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Fixed Hour Column
+              SizedBox(
+                width: timeColWidth,
+                child: Column(
+                  children: [
+                    Container(
+                      height: 46,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: colors.cardBg,
+                        border: Border(
+                          bottom: BorderSide(color: colors.cardBorder),
+                          right: BorderSide(color: colors.cardBorder),
+                        ),
+                      ),
+                      child: Text(
+                        'Heure',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: colors.mutedText,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        controller: _vTimeCtrl,
+                        child: Column(
+                          children: List.generate(maxHour - minHour, (idx) {
+                            final h = minHour + idx;
+                            return Container(
+                              height: hourHeight,
+                              alignment: Alignment.topCenter,
+                              padding: const EdgeInsets.only(top: 4),
+                              decoration: BoxDecoration(
+                                color: colors.cardBg,
+                                border: Border(
+                                  bottom: BorderSide(color: colors.cardBorder),
+                                  right: BorderSide(color: colors.cardBorder),
+                                ),
+                              ),
+                              child: Text(
+                                '${h.toString().padLeft(2, '0')}:00',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: colors.mutedText,
+                                ),
+                              ),
+                            );
+                          }),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Horizontally Scrollable Day Columns
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(
+                    width: columns.length * dayColWidth,
+                    child: Column(
+                      children: [
+                        // Day Column Headers
+                        SizedBox(
+                          height: 46,
+                          child: Row(
+                            children: columns.map((col) {
+                              final isToday =
+                                  _weekView && col.dateIso == todayIso;
+                              return Container(
+                                width: dayColWidth,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: isToday
+                                      ? colors.tealDark.withValues(alpha: 0.12)
+                                      : colors.cardBg,
+                                  border: Border(
+                                    bottom: BorderSide(
+                                      color: isToday
+                                          ? colors.tealDark
+                                          : colors.cardBorder,
+                                      width: isToday ? 2 : 1,
+                                    ),
+                                    right: BorderSide(color: colors.cardBorder),
+                                  ),
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      _daysShort[col.dayOfWeek],
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w800,
+                                        color:
+                                            isToday ? colors.tealDark : null,
+                                      ),
+                                    ),
+                                    if (_weekView)
+                                      Text(
+                                        DateFormat('dd/MM').format(col.date),
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          color: colors.mutedText,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ),
+
+                        // Day Columns Body (vertical scroll synced with time axis)
+                        Expanded(
+                          child: SingleChildScrollView(
+                            controller: _vGridCtrl,
+                            child: SizedBox(
+                              height: totalHeight,
+                              child: Row(
+                                children: columns.map((col) {
+                                  final isToday =
+                                      _weekView && col.dateIso == todayIso;
+                                  return _buildDayColumnBody(
+                                    context,
+                                    ref,
+                                    col: col,
+                                    slots: slots,
+                                    minHour: minHour,
+                                    maxHour: maxHour,
+                                    hourHeight: hourHeight,
+                                    colWidth: dayColWidth,
+                                    isToday: isToday,
+                                    canManage: canManage,
+                                    isTeacher: isTeacher,
+                                    userId: userId,
+                                  );
+                                }).toList(),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDayColumnBody(
+    BuildContext context,
+    WidgetRef ref, {
+    required _DayColumn col,
+    required List<ScheduleSlotModel> slots,
+    required int minHour,
+    required int maxHour,
+    required double hourHeight,
+    required double colWidth,
+    required bool isToday,
+    required bool canManage,
+    required bool isTeacher,
+    required String userId,
+  }) {
+    final colors = context.appColors;
+    final daySlots =
+        slots.where((s) => s.dayOfWeek == col.dayOfWeek).toList();
+    final replacements = <({ScheduleSlotModel slot, CancellationModel c})>[];
+    if (_weekView) {
+      for (final s in slots) {
+        for (final c in s.cancellations) {
+          if (c.replacementDate == col.dateIso) {
+            replacements.add((slot: s, c: c));
+          }
+        }
+      }
+    }
+
+    return Container(
+      width: colWidth,
+      decoration: BoxDecoration(
+        color: isToday ? colors.tealDark.withValues(alpha: 0.03) : null,
+        border: Border(right: BorderSide(color: colors.cardBorder)),
+      ),
+      child: Stack(
         children: [
-          Container(
-            color: colors.cardBg,
-            child: TabBar(
-              isScrollable: true,
-              labelColor: colors.tealDark,
-              unselectedLabelColor: colors.mutedText,
-              indicatorColor: colors.tealDark,
-              indicatorWeight: 3,
-              labelStyle:
-                  const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-              tabs: activeDays.map((day) {
-                return Tab(text: _daysFull[day]);
-              }).toList(),
-            ),
+          Column(
+            children: List.generate(maxHour - minHour, (_) {
+              return Container(
+                height: hourHeight,
+                decoration: BoxDecoration(
+                  border: Border(bottom: BorderSide(color: colors.cardBorder)),
+                ),
+              );
+            }),
           ),
-          Expanded(
-            child: TabBarView(
-              children: activeDays.map((day) {
-                final slots = byDay[day] ?? [];
-                if (slots.isEmpty) {
-                  return Center(
-                    child: Text('Aucun cours ce jour-là',
-                        style:
-                            TextStyle(color: colors.mutedText, fontSize: 15)),
-                  );
-                }
+          ...daySlots.map((slot) {
+            final startMin = _timeToMinutes(slot.startTime);
+            final endMin = _timeToMinutes(slot.endTime);
+            final top = ((startMin - minHour * 60) / 60.0) * hourHeight + 2;
+            final height =
+                (((endMin - startMin) / 60.0) * hourHeight - 4).clamp(44.0, 600.0);
 
-                // Calculate dynamic hour bounds
-                int minHour = 8;
-                int maxHour = 18;
-                for (var slot in slots) {
-                  final sh = int.parse(slot.startTime.split(':')[0]);
-                  final eh = int.parse(slot.endTime.split(':')[0]);
-                  final em = int.parse(slot.endTime.split(':')[1]);
-                  if (sh < minHour) minHour = sh;
-                  if (eh > maxHour || (eh == maxHour && em > 0)) {
-                    maxHour = (em > 0) ? eh + 1 : eh;
+            final cancellation =
+                _weekView ? slot.cancellationOn(col.dateIso) : null;
+            final canCancelThis =
+                canManage || (isTeacher && slot.teacherId == userId);
+
+            return Positioned(
+              top: top,
+              left: 3,
+              right: 3,
+              height: height,
+              child: _GridSlotCard(
+                slot: slot,
+                cancellation: cancellation,
+                isReplacement: false,
+                onTap: () {
+                  if (canManage) {
+                    _showSlotOptions(context, ref, slot, cancellation, col.dateIso);
+                  } else if (canCancelThis) {
+                    _showCancelDialog(
+                      context,
+                      ref,
+                      slot,
+                      existingCancellation: cancellation,
+                      initialDate: col.date,
+                    );
+                  } else {
+                    _showReadOnlyDetails(context, slot, cancellation);
                   }
-                }
+                },
+              ),
+            );
+          }),
+          ...replacements.map((entry) {
+            final repStart = entry.c.replacementStartTime ?? entry.slot.startTime;
+            final repEnd = entry.c.replacementEndTime ?? entry.slot.endTime;
+            final startMin = _timeToMinutes(repStart);
+            final endMin = _timeToMinutes(repEnd);
+            final top = ((startMin - minHour * 60) / 60.0) * hourHeight + 2;
+            final height =
+                (((endMin - startMin) / 60.0) * hourHeight - 4).clamp(44.0, 600.0);
+            final canEditThis =
+                canManage || (isTeacher && entry.slot.teacherId == userId);
 
-                return _DailyTimelineView(
-                  slots: slots,
-                  minHour: minHour,
-                  maxHour: maxHour,
-                  canManage: canManage,
-                  isTeacher: isTeacher,
-                  userId: userId,
-                  classId: widget.classId,
-                  onEdit: (slot) => _showSlotDialog(context, ref,
-                      canManage: true, existing: slot),
-                  onDelete: (slot) => _confirmDelete(context, ref, slot),
-                  onCancel: (slot) => _showCancelDialog(context, ref, slot),
-                );
-              }).toList(),
-            ),
-          ),
+            return Positioned(
+              top: top,
+              left: 3,
+              right: 3,
+              height: height,
+              child: _GridSlotCard(
+                slot: entry.slot,
+                cancellation: entry.c,
+                isReplacement: true,
+                onTap: () {
+                  if (canEditThis) {
+                    _showCancelDialog(
+                      context,
+                      ref,
+                      entry.slot,
+                      existingCancellation: entry.c,
+                    );
+                  } else {
+                    _showReadOnlyDetails(context, entry.slot, entry.c);
+                  }
+                },
+              ),
+            );
+          }),
         ],
+      ),
+    );
+  }
+
+  void _showSlotOptions(
+    BuildContext context,
+    WidgetRef ref,
+    ScheduleSlotModel slot,
+    CancellationModel? cancellation,
+    String dateIso,
+  ) {
+    final colors = context.appColors;
+    showModalBottomSheet(
+      context: context,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (_) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: Icon(Icons.edit, color: colors.tealDark),
+              title: const Text('Modifier le créneau'),
+              onTap: () {
+                Navigator.pop(context);
+                _showSlotDialog(context, ref, existing: slot);
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.event_busy, color: colors.warningAmber),
+              title: Text(cancellation != null
+                  ? 'Modifier l\'absence / le remplacement'
+                  : 'Signaler une absence / remplacer'),
+              onTap: () {
+                Navigator.pop(context);
+                _showCancelDialog(
+                  context,
+                  ref,
+                  slot,
+                  existingCancellation: cancellation,
+                  initialDate: DateTime.tryParse(dateIso),
+                );
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.delete, color: colors.dangerRed),
+              title: const Text('Supprimer définitivement'),
+              onTap: () {
+                Navigator.pop(context);
+                _confirmDelete(context, ref, slot);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showReadOnlyDetails(
+    BuildContext context,
+    ScheduleSlotModel slot,
+    CancellationModel? cancellation,
+  ) {
+    final palette = _resolvePalette(slot.courseName, slot.color);
+    showModalBottomSheet(
+      context: context,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                      color: palette.accent, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    slot.courseName,
+                    style: const TextStyle(
+                        fontSize: 18, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+                '${_daysFull[slot.dayOfWeek]} · ${slot.startTime} – ${slot.endTime}'),
+            if (slot.teacherName != null) Text('Professeur : ${slot.teacherName}'),
+            if (slot.room != null) Text('Salle : ${slot.room}'),
+            if (cancellation != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Séance du ${cancellation.cancelledDate} annulée'
+                '${cancellation.reason != null ? " (${cancellation.reason})" : ""}',
+                style: TextStyle(
+                  color: context.appColors.dangerRed,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (cancellation.hasReplacement)
+                Text(
+                  'Remplacée le ${cancellation.replacementDate} de '
+                  '${cancellation.replacementStartTime ?? slot.startTime} à '
+                  '${cancellation.replacementEndTime ?? slot.endTime}'
+                  '${cancellation.replacementRoom != null ? " (${cancellation.replacementRoom})" : ""}',
+                  style: TextStyle(
+                    color: context.appColors.successGreen,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -211,7 +1039,6 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   void _showSlotDialog(
     BuildContext context,
     WidgetRef ref, {
-    required bool canManage,
     ScheduleSlotModel? existing,
   }) {
     showModalBottomSheet(
@@ -262,7 +1089,12 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   }
 
   void _showCancelDialog(
-      BuildContext context, WidgetRef ref, ScheduleSlotModel slot) {
+    BuildContext context,
+    WidgetRef ref,
+    ScheduleSlotModel slot, {
+    CancellationModel? existingCancellation,
+    DateTime? initialDate,
+  }) {
     showModalBottomSheet(
       context: context,
       useSafeArea: true,
@@ -274,340 +1106,179 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
       builder: (_) => _CancelSessionSheet(
         slot: slot,
         classId: widget.classId,
+        existingCancellation: existingCancellation,
+        initialDate: initialDate,
       ),
     );
   }
 }
 
-// ── Daily Timeline View ────────────────────────────────────────────────────────
-
-class _DailyTimelineView extends StatelessWidget {
-  final List<ScheduleSlotModel> slots;
-  final int minHour;
-  final int maxHour;
-  final bool canManage;
-  final bool isTeacher;
-  final String userId;
-  final String classId;
-  final void Function(ScheduleSlotModel) onEdit;
-  final void Function(ScheduleSlotModel) onDelete;
-  final void Function(ScheduleSlotModel) onCancel;
-
-  const _DailyTimelineView({
-    required this.slots,
-    required this.minHour,
-    required this.maxHour,
-    required this.canManage,
-    required this.isTeacher,
-    required this.userId,
-    required this.classId,
-    required this.onEdit,
-    required this.onDelete,
-    required this.onCancel,
-  });
-
-  static const double _hourHeight = 110.0;
-  static const double _timeColumnWidth = 56.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    // Determine overlapping groups to adjust widths
-    // A simple non-overlapping assumption is made for schools,
-    // but we can just use fixed layout for now.
-
-    return SingleChildScrollView(
-      physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 8),
-      child: SizedBox(
-        height: (maxHour - minHour + 1) * _hourHeight,
-        child: Stack(
-          children: [
-            // Background Grid & Time Labels
-            Column(
-              children: List.generate(maxHour - minHour + 1, (index) {
-                final hour = minHour + index;
-                return SizedBox(
-                  height: _hourHeight,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(
-                        width: _timeColumnWidth,
-                        child: Transform.translate(
-                          offset: const Offset(0, -8),
-                          child: Text(
-                            '${hour.toString().padLeft(2, '0')}:00',
-                            style: TextStyle(
-                              color: colors.mutedText,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Container(
-                          decoration: BoxDecoration(
-                            border: Border(
-                              top: BorderSide(
-                                  color: colors.cardBorder, width: 1.5),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }),
-            ),
-
-            // Slots
-            ...slots.map((slot) {
-              final sh = int.parse(slot.startTime.split(':')[0]);
-              final sm = int.parse(slot.startTime.split(':')[1]);
-              final eh = int.parse(slot.endTime.split(':')[0]);
-              final em = int.parse(slot.endTime.split(':')[1]);
-
-              final top = (sh - minHour + (sm / 60)) * _hourHeight;
-              final durationHours = (eh - sh) + ((em - sm) / 60);
-              final height = durationHours * _hourHeight;
-
-              final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
-              final isCancelled = slot.isCancelledOn(today);
-              final canCancelThis =
-                  canManage || (isTeacher && slot.teacherId == userId);
-
-              return Positioned(
-                top: top + 1, // slight offset to not overlap exact grid line
-                left: _timeColumnWidth + 12,
-                right: 8,
-                height: height - 2, // slight gap between adjacent slots
-                child: _TimelineSlotCard(
-                  slot: slot,
-                  isCancelledToday: isCancelled,
-                  canManage: canManage,
-                  canCancel: canCancelThis,
-                  onEdit: () => onEdit(slot),
-                  onDelete: () => onDelete(slot),
-                  onCancel: () => onCancel(slot),
-                ),
-              );
-            }),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Timeline Slot Card ─────────────────────────────────────────────────────────
-
-class _TimelineSlotCard extends StatelessWidget {
+class _GridSlotCard extends StatelessWidget {
   final ScheduleSlotModel slot;
-  final bool isCancelledToday;
-  final bool canManage;
-  final bool canCancel;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
-  final VoidCallback onCancel;
+  final CancellationModel? cancellation;
+  final bool isReplacement;
+  final VoidCallback onTap;
 
-  const _TimelineSlotCard({
+  const _GridSlotCard({
     required this.slot,
-    required this.isCancelledToday,
-    required this.canManage,
-    required this.canCancel,
-    required this.onEdit,
-    required this.onDelete,
-    required this.onCancel,
+    required this.cancellation,
+    required this.isReplacement,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final colorScheme = Theme.of(context).colorScheme;
-    // Generate a consistent color based on course name
-    final colorVal = slot.courseName.hashCode;
-    final hue = (colorVal % 360).toDouble();
-    final cardColor = HSLColor.fromAHSL(1.0, hue, 0.65, 0.95).toColor();
-    final borderColor = HSLColor.fromAHSL(1.0, hue, 0.75, 0.45).toColor();
+    final palette = _resolvePalette(slot.courseName, slot.color);
+    final isCancelled = !isReplacement && cancellation != null;
 
-    final bg =
-        isCancelledToday ? colors.dangerRed.withValues(alpha: 0.08) : cardColor;
-    final brd = isCancelledToday ? colors.dangerRed : borderColor;
+    final startStr = isReplacement
+        ? (cancellation?.replacementStartTime ?? slot.startTime)
+        : slot.startTime;
+    final endStr = isReplacement
+        ? (cancellation?.replacementEndTime ?? slot.endTime)
+        : slot.endTime;
+    final roomStr = isReplacement
+        ? (cancellation?.replacementRoom ?? slot.room)
+        : slot.room;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border(left: BorderSide(color: brd, width: 4)),
-        boxShadow: [
-          BoxShadow(
-            color: brd.withValues(alpha: 0.15),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          )
-        ],
-      ),
-      clipBehavior: Clip.hardEdge,
-      child: Material(
-        color: Theme.of(context).colorScheme.surface.withValues(alpha: 0),
-        child: InkWell(
-          onTap: (canManage || canCancel) ? () => _showOptions(context) : null,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    final bg = isCancelled
+        ? colors.dangerRed.withValues(alpha: 0.08)
+        : palette.bg;
+    final border = isCancelled ? colors.dangerRed : palette.border;
+    final accent = isCancelled ? colors.dangerRed : palette.accent;
+    final textColor = isCancelled ? colors.dangerRed : palette.text;
+
+    return Material(
+      color: bg,
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: border, width: isReplacement ? 1.5 : 1),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 3.5,
+                decoration: BoxDecoration(
+                  color: accent,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(
-                      child: Text(
-                        slot.courseName,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '$startStr–$endStr',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: textColor.withValues(alpha: 0.85),
+                            ),
+                          ),
+                        ),
+                        if (isCancelled || isReplacement)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 4, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: accent,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              isReplacement ? 'REMPL.' : 'ABSENT',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 8.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    Text(
+                      slot.courseName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: textColor,
+                        decoration:
+                            isCancelled ? TextDecoration.lineThrough : null,
+                      ),
+                    ),
+                    if (isCancelled && (cancellation?.hasReplacement ?? false))
+                      Text(
+                        '→ ${cancellation!.replacementDate}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14,
-                          color: isCancelledToday ? colors.dangerRed : brd,
-                          decoration: isCancelledToday
-                              ? TextDecoration.lineThrough
-                              : null,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: colors.successGreen,
                         ),
-                      ),
-                    ),
-                    if (isCancelledToday)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: colors.dangerRed,
-                          borderRadius: BorderRadius.circular(6),
+                      )
+                    else if (isReplacement && cancellation != null)
+                      Text(
+                        'Rempl. ${cancellation!.cancelledDate}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: textColor.withValues(alpha: 0.85),
                         ),
-                        child: Text(
-                          'ANNULÉ',
-                          style: TextStyle(
-                              color: colorScheme.onError,
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold),
+                      )
+                    else if (roomStr != null || slot.teacherName != null)
+                      Text(
+                        [slot.teacherName, roomStr]
+                            .where((e) => e != null && e.isNotEmpty)
+                            .join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: textColor.withValues(alpha: 0.8),
                         ),
                       ),
                   ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  '${slot.startTime} – ${slot.endTime}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: isCancelledToday
-                        ? colors.dangerRed
-                        : brd.withValues(alpha: 0.8),
-                  ),
-                ),
-                if (slot.teacherName != null) ...[
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Icon(Icons.person,
-                          size: 12, color: brd.withValues(alpha: 0.7)),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          slot.teacherName!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontSize: 11, color: brd.withValues(alpha: 0.8)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-                if (slot.room != null) ...[
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      Icon(Icons.room,
-                          size: 12, color: brd.withValues(alpha: 0.7)),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          'Salle ${slot.room}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontSize: 11, color: brd.withValues(alpha: 0.8)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
-
-  void _showOptions(BuildContext context) {
-    final colors = context.appColors;
-    showModalBottomSheet(
-        context: context,
-        useSafeArea: true,
-        shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-        builder: (_) {
-          return SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (canManage) ...[
-                  ListTile(
-                    leading: Icon(Icons.edit, color: colors.tealDark),
-                    title: const Text('Modifier le créneau'),
-                    onTap: () {
-                      Navigator.pop(context);
-                      onEdit();
-                    },
-                  ),
-                  ListTile(
-                    leading: Icon(Icons.delete, color: colors.dangerRed),
-                    title: const Text('Supprimer définitivement'),
-                    onTap: () {
-                      Navigator.pop(context);
-                      onDelete();
-                    },
-                  ),
-                  const Divider(),
-                ],
-                if (canManage || canCancel)
-                  ListTile(
-                    leading:
-                        Icon(Icons.warning_amber, color: colors.warningAmber),
-                    title: const Text('Annuler une séance (exceptionnel)'),
-                    onTap: () {
-                      Navigator.pop(context);
-                      onCancel();
-                    },
-                  ),
-              ],
-            ),
-          );
-        });
-  }
 }
 
-// ── Cancel Session Bottom Sheet ───────────────────────────────────────────────
+// ── Absence & Replacement Bottom Sheet ────────────────────────────────────────
 
 class _CancelSessionSheet extends ConsumerStatefulWidget {
   final ScheduleSlotModel slot;
   final String classId;
-  const _CancelSessionSheet({required this.slot, required this.classId});
+  final CancellationModel? existingCancellation;
+  final DateTime? initialDate;
+
+  const _CancelSessionSheet({
+    required this.slot,
+    required this.classId,
+    this.existingCancellation,
+    this.initialDate,
+  });
 
   @override
   ConsumerState<_CancelSessionSheet> createState() =>
@@ -616,12 +1287,56 @@ class _CancelSessionSheet extends ConsumerStatefulWidget {
 
 class _CancelSessionSheetState extends ConsumerState<_CancelSessionSheet> {
   final _reasonCtrl = TextEditingController();
-  DateTime _selectedDate = DateTime.now();
+  final _repRoomCtrl = TextEditingController();
+  late DateTime _selectedDate;
+  late bool _hasReplacement;
+  DateTime? _replacementDate;
+  late TimeOfDay _repStart;
+  late TimeOfDay _repEnd;
   bool _isSending = false;
+
+  TimeOfDay _parseTod(String hhmm) {
+    final p = hhmm.split(':');
+    return TimeOfDay(
+      hour: int.tryParse(p[0]) ?? 8,
+      minute: int.tryParse(p.length > 1 ? p[1] : '0') ?? 0,
+    );
+  }
+
+  String _fmtTod(TimeOfDay t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existingCancellation;
+    if (existing != null) {
+      _selectedDate = DateTime.tryParse(existing.cancelledDate) ?? DateTime.now();
+      _reasonCtrl.text = existing.reason ?? '';
+      _hasReplacement = existing.hasReplacement;
+      _replacementDate = existing.replacementDate != null
+          ? DateTime.tryParse(existing.replacementDate!)
+          : null;
+      _repStart =
+          _parseTod(existing.replacementStartTime ?? widget.slot.startTime);
+      _repEnd = _parseTod(existing.replacementEndTime ?? widget.slot.endTime);
+      _repRoomCtrl.text = existing.replacementRoom ?? widget.slot.room ?? '';
+    } else {
+      final now = DateTime.now();
+      final delta = (widget.slot.dayOfWeek - _weekdayFromDate(now) + 7) % 7;
+      _selectedDate = widget.initialDate ?? now.add(Duration(days: delta));
+      _hasReplacement = true;
+      _replacementDate = _selectedDate.add(const Duration(days: 2));
+      _repStart = _parseTod(widget.slot.startTime);
+      _repEnd = _parseTod(widget.slot.endTime);
+      _repRoomCtrl.text = widget.slot.room ?? '';
+    }
+  }
 
   @override
   void dispose() {
     _reasonCtrl.dispose();
+    _repRoomCtrl.dispose();
     super.dispose();
   }
 
@@ -629,6 +1344,9 @@ class _CancelSessionSheetState extends ConsumerState<_CancelSessionSheet> {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final colorScheme = Theme.of(context).colorScheme;
+    final isEdit = widget.existingCancellation != null;
+    final locale = Localizations.localeOf(context);
+
     return Padding(
       padding: EdgeInsetsDirectional.only(
         start: 20,
@@ -636,114 +1354,274 @@ class _CancelSessionSheetState extends ConsumerState<_CancelSessionSheet> {
         top: 20,
         bottom: MediaQuery.of(context).viewInsets.bottom + 20,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Annuler une séance',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-          ),
-          Text(
-            '${widget.slot.courseName} — ${widget.slot.dayName} '
-            '${widget.slot.startTime}–${widget.slot.endTime}',
-            style: TextStyle(color: colors.mutedText, fontSize: 13),
-          ),
-          const SizedBox(height: 16),
-          // Date picker
-          InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: _pickDate,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                border: Border.all(color: colors.cardBorder),
-                borderRadius: BorderRadius.circular(12),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              isEdit
+                  ? 'Modifier l\'absence / remplacement'
+                  : 'Signaler une absence / remplacer',
+              style:
+                  const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+            Text(
+              '${widget.slot.courseName} — ${widget.slot.dayName} '
+              '${widget.slot.startTime}–${widget.slot.endTime}',
+              style: TextStyle(color: colors.mutedText, fontSize: 13),
+            ),
+            const SizedBox(height: 16),
+
+            // Absence date picker
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: isEdit ? null : _pickAbsenceDate,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  border: Border.all(color: colors.cardBorder),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.calendar_today, size: 18, color: colors.tealDark),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        DateFormat('EEEE d MMMM yyyy', locale.toLanguageTag())
+                            .format(_selectedDate),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w500),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              child: Row(
+            ),
+            const SizedBox(height: 12),
+
+            TextField(
+              controller: _reasonCtrl,
+              maxLines: 2,
+              decoration: InputDecoration(
+                hintText: 'Motif (optionnel : maladie, formation...)',
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(
+                'Choisir une date de remplacement',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+              ),
+              subtitle: const Text(
+                'Affiche une séance de rattrapage dans le planning',
+                style: TextStyle(fontSize: 12),
+              ),
+              value: _hasReplacement,
+              onChanged: (v) => setState(() => _hasReplacement = v),
+            ),
+
+            if (_hasReplacement) ...[
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: _pickReplacementDate,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: colors.cardBorder),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.event_available,
+                          size: 18, color: colors.tealDark),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _replacementDate != null
+                              ? 'Remplacement : ${DateFormat('EEEE d MMM yyyy', locale.toLanguageTag()).format(_replacementDate!)}'
+                              : 'Choisir la date de remplacement',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
                 children: [
-                  Icon(Icons.calendar_today, size: 18, color: colors.tealDark),
-                  const SizedBox(width: 10),
                   Expanded(
-                    child: Text(
-                      DateFormat(
-                        'EEEE d MMMM yyyy',
-                        Localizations.localeOf(context).toLanguageTag(),
-                      ).format(_selectedDate),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w500),
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.access_time, size: 16),
+                      label: Text('Début ${_fmtTod(_repStart)}'),
+                      onPressed: () async {
+                        final picked = await showTimePicker(
+                            context: context, initialTime: _repStart);
+                        if (picked != null) setState(() => _repStart = picked);
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.access_time, size: 16),
+                      label: Text('Fin ${_fmtTod(_repEnd)}'),
+                      onPressed: () async {
+                        final picked = await showTimePicker(
+                            context: context, initialTime: _repEnd);
+                        if (picked != null) setState(() => _repEnd = picked);
+                      },
                     ),
                   ),
                 ],
               ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _reasonCtrl,
-            maxLines: 2,
-            decoration: InputDecoration(
-              hintText: 'Motif de l\'annulation (optionnel)',
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            ),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: colors.dangerRed,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _repRoomCtrl,
+                decoration: InputDecoration(
+                  hintText: 'Salle de remplacement (optionnel)',
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                ),
               ),
-              onPressed: _isSending ? null : _submit,
-              child: _isSending
-                  ? SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                          color: colorScheme.onError, strokeWidth: 2),
-                    )
-                  : Text(
-                      'Annuler cette séance',
-                      style: TextStyle(
-                          color: colorScheme.onError,
-                          fontWeight: FontWeight.w600),
-                    ),
+            ],
+
+            const SizedBox(height: 16),
+            if (isEdit) ...[
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.restore),
+                  label: const Text('Rétablir la séance'),
+                  onPressed: _isSending ? null : _restore,
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor:
+                      _hasReplacement ? colors.tealDark : colors.dangerRed,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: _isSending ? null : _submit,
+                child: _isSending
+                    ? SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                            color: colorScheme.onPrimary, strokeWidth: 2),
+                      )
+                    : Text(
+                        isEdit
+                            ? 'Enregistrer les modifications'
+                            : _hasReplacement
+                                ? 'Enregistrer absence & remplacement'
+                                : 'Annuler cette séance',
+                        style: TextStyle(
+                            color: colorScheme.onPrimary,
+                            fontWeight: FontWeight.w600),
+                      ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Future<void> _pickDate() async {
+  Future<void> _pickAbsenceDate() async {
     final picked = await showDatePicker(
       context: context,
       initialDate: _selectedDate,
       firstDate: DateTime.now().subtract(const Duration(days: 30)),
-      lastDate: DateTime.now().add(const Duration(days: 90)),
+      lastDate: DateTime.now().add(const Duration(days: 120)),
       locale: Localizations.localeOf(context),
     );
     if (picked != null) setState(() => _selectedDate = picked);
   }
 
-  Future<void> _submit() async {
+  Future<void> _pickReplacementDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _replacementDate ?? _selectedDate.add(const Duration(days: 2)),
+      firstDate: DateTime.now().subtract(const Duration(days: 7)),
+      lastDate: DateTime.now().add(const Duration(days: 180)),
+      locale: Localizations.localeOf(context),
+    );
+    if (picked != null) setState(() => _replacementDate = picked);
+  }
+
+  Future<void> _restore() async {
+    final existing = widget.existingCancellation;
+    if (existing == null) return;
     setState(() => _isSending = true);
+    final ok = await ref
+        .read(scheduleProvider(widget.classId).notifier)
+        .deleteCancellation(
+          slotId: widget.slot.id,
+          cancellationId: existing.id,
+        );
+    setState(() => _isSending = false);
+    if (mounted && ok) Navigator.pop(context);
+  }
+
+  Future<void> _submit() async {
+    if (_hasReplacement && _replacementDate == null) return;
+    setState(() => _isSending = true);
+    final notifier = ref.read(scheduleProvider(widget.classId).notifier);
     final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
-    final ok =
-        await ref.read(scheduleProvider(widget.classId).notifier).cancelSession(
-              slotId: widget.slot.id,
-              cancelledDate: dateStr,
-              reason: _reasonCtrl.text.trim().isEmpty
-                  ? null
-                  : _reasonCtrl.text.trim(),
-            );
+    final repDateStr = _hasReplacement && _replacementDate != null
+        ? DateFormat('yyyy-MM-dd').format(_replacementDate!)
+        : null;
+    final reason =
+        _reasonCtrl.text.trim().isEmpty ? null : _reasonCtrl.text.trim();
+    final repRoom =
+        _repRoomCtrl.text.trim().isEmpty ? null : _repRoomCtrl.text.trim();
+
+    bool ok;
+    if (widget.existingCancellation != null) {
+      ok = await notifier.updateCancellation(
+        slotId: widget.slot.id,
+        cancellationId: widget.existingCancellation!.id,
+        reason: reason,
+        replacementDate: repDateStr,
+        replacementStartTime: _hasReplacement ? _fmtTod(_repStart) : null,
+        replacementEndTime: _hasReplacement ? _fmtTod(_repEnd) : null,
+        replacementRoom: _hasReplacement ? repRoom : null,
+        clearReplacement: !_hasReplacement,
+      );
+    } else {
+      ok = await notifier.cancelSession(
+        slotId: widget.slot.id,
+        cancelledDate: dateStr,
+        reason: reason,
+        replacementDate: repDateStr,
+        replacementStartTime: _hasReplacement ? _fmtTod(_repStart) : null,
+        replacementEndTime: _hasReplacement ? _fmtTod(_repEnd) : null,
+        replacementRoom: _hasReplacement ? repRoom : null,
+      );
+    }
+
     setState(() => _isSending = false);
     if (mounted && ok) Navigator.pop(context);
   }
@@ -764,7 +1642,8 @@ class _SlotFormSheetState extends ConsumerState<_SlotFormSheet> {
   final _roomCtrl = TextEditingController();
   String? _selectedCourseName;
   String? _selectedTeacherId;
-  int _day = 0;
+  String _selectedColor = 'teal';
+  int _day = 6;
   TimeOfDay _start = const TimeOfDay(hour: 8, minute: 0);
   TimeOfDay _end = const TimeOfDay(hour: 9, minute: 0);
   bool _isSending = false;
@@ -776,7 +1655,7 @@ class _SlotFormSheetState extends ConsumerState<_SlotFormSheet> {
     'Jeudi',
     'Vendredi',
     'Samedi',
-    'Dimanche'
+    'Dimanche',
   ];
 
   @override
@@ -786,6 +1665,7 @@ class _SlotFormSheetState extends ConsumerState<_SlotFormSheet> {
     if (s != null) {
       _selectedCourseName = s.courseName;
       _selectedTeacherId = s.teacherId;
+      _selectedColor = s.color ?? _resolvePalette(s.courseName, null).key;
       _roomCtrl.text = s.room ?? '';
       _day = s.dayOfWeek;
       final sp = s.startTime.split(':');
@@ -845,7 +1725,6 @@ class _SlotFormSheetState extends ConsumerState<_SlotFormSheet> {
             ),
             const SizedBox(height: 20),
 
-            // Course dropdown
             coursesAsync.when(
               loading: () => const LinearProgressIndicator(),
               error: (_, __) => const Text('Erreur matières'),
@@ -865,12 +1744,16 @@ class _SlotFormSheetState extends ConsumerState<_SlotFormSheet> {
                         value: c.name,
                         child: Text(c.name, overflow: TextOverflow.ellipsis)))
                     .toList(),
-                onChanged: (v) => setState(() => _selectedCourseName = v),
+                onChanged: (v) => setState(() {
+                  _selectedCourseName = v;
+                  if (v != null && widget.existing == null) {
+                    _selectedColor = _resolvePalette(v, null).key;
+                  }
+                }),
               ),
             ),
             const SizedBox(height: 12),
 
-            // Teacher dropdown
             teachersAsync.when(
               loading: () => const LinearProgressIndicator(),
               error: (_, __) => const Text('Erreur professeurs'),
@@ -940,9 +1823,10 @@ class _SlotFormSheetState extends ConsumerState<_SlotFormSheet> {
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               ),
-              items: List.generate(
-                  7, (i) => DropdownMenuItem(value: i, child: Text(_days[i]))),
-              onChanged: (v) => setState(() => _day = v ?? 0),
+              items: [6, 0, 1, 2, 3, 4, 5]
+                  .map((i) => DropdownMenuItem(value: i, child: Text(_days[i])))
+                  .toList(),
+              onChanged: (v) => setState(() => _day = v ?? 6),
             ),
             const SizedBox(height: 12),
 
@@ -957,27 +1841,33 @@ class _SlotFormSheetState extends ConsumerState<_SlotFormSheet> {
                         'Fin', _end, (t) => setState(() => _end = t))),
               ],
             ),
+            const SizedBox(height: 14),
 
-            if (_selectedCourseName != null) ...[
-              const SizedBox(height: 14),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: colors.tealDark.withValues(alpha: 0.06),
-                  borderRadius: BorderRadius.circular(10),
-                  border:
-                      Border.all(color: colors.tealDark.withValues(alpha: 0.2)),
-                ),
-                child: Text(
-                  '${_days[_day]}  •  ${_fmt(_start)} – ${_fmt(_end)}  •  $_selectedCourseName',
-                  style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: colors.tealDark,
-                      fontSize: 13),
-                ),
-              ),
-            ],
+            const Text('Couleur',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _slotPalettes.map((palette) {
+                final active = _selectedColor == palette.key;
+                return GestureDetector(
+                  onTap: () => setState(() => _selectedColor = palette.key),
+                  child: Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: palette.accent,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: active ? Colors.black : Colors.white,
+                        width: active ? 2.5 : 1.5,
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
 
             const SizedBox(height: 18),
             SizedBox(
@@ -1071,6 +1961,7 @@ class _SlotFormSheetState extends ConsumerState<_SlotFormSheet> {
         startTime: _fmt(_start),
         endTime: _fmt(_end),
         room: _roomCtrl.text.trim().isEmpty ? null : _roomCtrl.text.trim(),
+        color: _selectedColor,
       );
     } else {
       ok = await notifier.createSlot(
@@ -1080,6 +1971,7 @@ class _SlotFormSheetState extends ConsumerState<_SlotFormSheet> {
         startTime: _fmt(_start),
         endTime: _fmt(_end),
         room: _roomCtrl.text.trim().isEmpty ? null : _roomCtrl.text.trim(),
+        color: _selectedColor,
       );
     }
     setState(() => _isSending = false);

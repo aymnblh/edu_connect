@@ -53,6 +53,7 @@ from app.models import (
     ScheduleSlot,
     School,
     Semester,
+    SessionCancellation,
     Student,
     StudentHealthRecord,
     StudentParent,
@@ -667,22 +668,63 @@ async def seed_demo_data(*, reset_demo: bool, accounts_output: Path | None, forc
                 )
             )
 
+        active_semester = next((sem for sem in semesters if sem.is_active), semesters[0])
+        slot_colors = ["teal", "indigo", "amber", "emerald", "sky", "rose"]
+        # Algerian school week (Sunday=6 .. Thursday=3) with fixed trimester hours.
+        weekly_template = [
+            (6, "08:00", "09:30", 0),
+            (6, "10:00", "11:00", 1),
+            (0, "08:00", "09:00", 2),
+            (0, "10:00", "11:30", 4),
+            (1, "09:00", "10:30", 0),
+            (1, "13:30", "15:00", 3),
+            (2, "08:00", "09:30", 1),
+            (3, "10:00", "11:30", 5),
+        ]
+        first_class_first_slot: ScheduleSlot | None = None
         for class_index, cls in enumerate(classes):
-            for slot_index, course in enumerate(courses[:3]):
-                db.add(
-                    ScheduleSlot(
-                        school_id=school.id,
-                        class_id=cls.id,
-                        course_id=course.id,
-                        course_name=course.name,
-                        teacher_id=teachers[(class_index + slot_index) % len(teachers)].id,
-                        day_of_week=(slot_index + class_index) % 5,
-                        start_time=f"{8 + slot_index:02d}:00",
-                        end_time=f"{9 + slot_index:02d}:00",
-                        room=f"Salle {101 + class_index * 10 + slot_index}",
-                        created_by=principal.id,
-                    )
+            for slot_index, (day_of_week, start_t, end_t, base_course_idx) in enumerate(weekly_template):
+                course_idx = (base_course_idx + class_index) % len(courses)
+                course = courses[course_idx]
+                slot = ScheduleSlot(
+                    id=str(uuid.uuid4()),
+                    school_id=school.id,
+                    class_id=cls.id,
+                    course_id=course.id,
+                    course_name=course.name,
+                    teacher_id=teachers[(course_idx + class_index) % len(teachers)].id,
+                    semester_id=active_semester.id,
+                    day_of_week=day_of_week,
+                    start_time=start_t,
+                    end_time=end_t,
+                    room=f"Salle {101 + class_index * 10 + (slot_index % 4)}",
+                    color=slot_colors[course_idx % len(slot_colors)],
+                    created_by=principal.id,
                 )
+                db.add(slot)
+                if class_index == 0 and slot_index == 0:
+                    first_class_first_slot = slot
+
+        if first_class_first_slot is not None:
+            await db.flush()
+            # Find the upcoming occurrence of first_class_first_slot.day_of_week from local_today
+            days_ahead = (first_class_first_slot.day_of_week - local_today.weekday()) % 7
+            cancelled_day = local_today + timedelta(days=days_ahead)
+            replacement_day = cancelled_day + timedelta(days=2)
+            db.add(
+                SessionCancellation(
+                    id=str(uuid.uuid4()),
+                    school_id=school.id,
+                    slot_id=first_class_first_slot.id,
+                    cancelled_date=cancelled_day.isoformat(),
+                    reason="Formation pedagogique",
+                    replacement_date=replacement_day.isoformat(),
+                    replacement_start_time="13:00",
+                    replacement_end_time="14:30",
+                    replacement_room="Salle 105",
+                    cancelled_by=first_class_first_slot.teacher_id,
+                )
+            )
 
         for index, student in enumerate(students):
             amount_due = 8500.0

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Award,
@@ -18,6 +19,7 @@ import {
   RefreshCw,
   Utensils,
   Wallet,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -29,8 +31,12 @@ import HealthRecordForm from '../components/HealthRecordForm';
 import ParentFeesPanel from '../components/ParentFeesPanel';
 import { ParentCanteenPanel, ParentTransportPanel } from '../components/ParentServicesPanel';
 import DirectMessagingPanel from '../components/DirectMessagingPanel';
+import WeeklyTimetableGrid from '../components/schedule/WeeklyTimetableGrid';
+import { resolveSlotPalette } from '../components/schedule/schedulePalette';
+import type { ScheduleSlot, SemesterSummary } from '../components/schedule/types';
 import { api } from '../lib/api';
 import { useSchoolBranding } from '../lib/branding';
+import { formatShortDate, todayInAlgiers } from '../lib/formatters';
 import { useLocale, type Locale } from '../lib/i18n';
 
 interface Student {
@@ -86,25 +92,6 @@ interface Homework {
   created_at: string;
 }
 
-interface ScheduleSlot {
-  id: string;
-  class_id: string;
-  course_name: string;
-  teacher_id?: string | null;
-  teacher_name?: string | null;
-  day_of_week: number;
-  day_name: string;
-  start_time: string;
-  end_time: string;
-  room?: string | null;
-  cancellations?: Array<{
-    id: string;
-    slot_id: string;
-    cancelled_date: string;
-    reason?: string | null;
-  }>;
-}
-
 interface ScheduleExam {
   id: string;
   class_id: string;
@@ -147,15 +134,6 @@ function localeToIntl(locale: Locale) {
   if (locale === 'ar') return 'ar-DZ';
   if (locale === 'en') return 'en-US';
   return 'fr-DZ';
-}
-
-function formatDayOfWeek(dayIndex: number, locale: Locale): string {
-  const days: Record<Locale, string[]> = {
-    fr: ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'],
-    ar: ['الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'],
-    en: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
-  };
-  return days[locale]?.[dayIndex] ?? days.fr[dayIndex] ?? `Jour ${dayIndex}`;
 }
 
 function formatDate(value: string, locale: Locale): string {
@@ -223,6 +201,10 @@ export default function ParentDashboard() {
   const [activeSubTab, setActiveSubTab] = useState<ParentTab>('overview');
   const [homeworkFilter, setHomeworkFilter] = useState<SchoolworkFilter>('upcoming');
   const [examFilter, setExamFilter] = useState<SchoolworkFilter>('upcoming');
+  const [selectedScheduleSlot, setSelectedScheduleSlot] = useState<{
+    slot: ScheduleSlot;
+    contextDateIso?: string;
+  } | null>(null);
 
   const childrenQuery = useQuery<Student[]>({
     queryKey: ['parent', 'children'],
@@ -258,7 +240,7 @@ export default function ParentDashboard() {
 
   const gradesQuery = useQuery<Grade[]>({
     queryKey: ['parent', 'grades', activeChild?.classId, activeChild?.student.id],
-    enabled: Boolean(activeChild?.classId && activeChild?.student.id),
+    enabled: Boolean(activeChild?.classId && activeChild?.student.id) && (activeSubTab === 'overview' || activeSubTab === 'grades'),
     queryFn: async () => {
       const response = await api.get(`/classes/${activeChild?.classId}/grades/student/${activeChild?.student.id}`);
       return response.data;
@@ -267,7 +249,7 @@ export default function ParentDashboard() {
 
   const attendanceQuery = useQuery<Attendance[]>({
     queryKey: ['parent', 'attendance', activeChild?.classId, activeChild?.student.id],
-    enabled: Boolean(activeChild?.classId && activeChild?.student.id),
+    enabled: Boolean(activeChild?.classId && activeChild?.student.id) && (activeSubTab === 'overview' || activeSubTab === 'attendance'),
     queryFn: async () => {
       const response = await api.get(`/classes/${activeChild?.classId}/attendance/student/${activeChild?.student.id}`);
       return response.data;
@@ -276,7 +258,7 @@ export default function ParentDashboard() {
 
   const homeworkQuery = useQuery<Homework[]>({
     queryKey: ['parent', 'homework', activeChild?.classId],
-    enabled: Boolean(activeChild?.classId),
+    enabled: Boolean(activeChild?.classId) && (activeSubTab === 'overview' || activeSubTab === 'homework'),
     queryFn: async () => {
       const response = await api.get(`/classes/${activeChild?.classId}/homework/`);
       return response.data;
@@ -285,7 +267,7 @@ export default function ParentDashboard() {
 
   const examsQuery = useQuery<ScheduleExam[]>({
     queryKey: ['parent', 'schedule-exams', activeChild?.classId],
-    enabled: Boolean(activeChild?.classId),
+    enabled: Boolean(activeChild?.classId) && (activeSubTab === 'overview' || activeSubTab === 'exams'),
     queryFn: async () => {
       const response = await api.get(`/schedule/class/${activeChild?.classId}/exams`);
       return response.data;
@@ -294,19 +276,33 @@ export default function ParentDashboard() {
 
   const scheduleSlotsQuery = useQuery<ScheduleSlot[]>({
     queryKey: ['parent', 'schedule-slots', activeChild?.classId],
-    enabled: Boolean(activeChild?.classId),
+    enabled: Boolean(activeChild?.classId) && activeSubTab === 'schedule',
     queryFn: async () => {
       const response = await api.get(`/schedule/class/${activeChild?.classId}`);
       return response.data;
     },
   });
 
+  const semestersQuery = useQuery<SemesterSummary[]>({
+    queryKey: ['parent', 'semesters'],
+    enabled: activeSubTab === 'schedule',
+    retry: false,
+    queryFn: async () => {
+      const response = await api.get('/admin/semesters');
+      return response.data;
+    },
+  });
+  const activeSemester = useMemo(
+    () => semestersQuery.data?.find((sem) => sem.is_active) ?? semestersQuery.data?.[0] ?? null,
+    [semestersQuery.data],
+  );
+
   const grades = gradesQuery.data ?? [];
   const attendance = attendanceQuery.data ?? [];
   const homework = homeworkQuery.data ?? [];
   const exams = examsQuery.data ?? [];
   const average = weightedAverage(grades);
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = todayInAlgiers();
   const upcomingHomework = homework
     .filter((item) => item.due_date.slice(0, 10) >= todayIso)
     .slice()
@@ -857,62 +853,106 @@ export default function ParentDashboard() {
 
                 <div>
                   {scheduleSlotsQuery.isLoading && <p className="empty-list-copy">{t('common.loading')}</p>}
-                  {!scheduleSlotsQuery.isLoading && sortedSlots.length === 0 && (
-                    <div className="parent-schoolwork-empty">
-                      <Calendar size={24} />
-                      <p>{t('parent.emptyScheduleWeekly')}</p>
-                    </div>
-                  )}
-                  {!scheduleSlotsQuery.isLoading && sortedSlots.length > 0 && (
-                    <div className="premium-table-wrapper parent-schedule-table">
-                      <table className="premium-table">
-                        <thead>
-                          <tr>
-                            <th>{t('parent.scheduleDay')}</th>
-                            <th>{t('parent.scheduleTime')}</th>
-                            <th>{t('parent.scheduleCourse')}</th>
-                            <th>{t('parent.scheduleTeacher')}</th>
-                            <th>{t('parent.scheduleRoomCol')}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {sortedSlots.map((slot) => {
-                            const dayLabel = formatDayOfWeek(slot.day_of_week, locale);
-                            const isCancelledToday = slot.cancellations?.some(
-                              (c) => c.cancelled_date === todayIso,
-                            );
-                            return (
-                              <tr key={slot.id}>
-                                <td className="table-cell-primary" data-label={t('parent.scheduleDay')}>
-                                  <span className="badge badge-compact badge-primary schedule-day-badge">
-                                    {dayLabel}
-                                  </span>
-                                </td>
-                                <td className="schedule-time-cell" data-label={t('parent.scheduleTime')}>
-                                  {formatClock(slot.start_time, locale)} - {formatClock(slot.end_time, locale)}
-                                </td>
-                                <td className="table-cell-strong" data-label={t('parent.scheduleCourse')}>
-                                  {slot.course_name}
-                                  {isCancelledToday && (
-                                    <span className="badge badge-danger schedule-cancelled-badge">
-                                      {t('parent.scheduleCancelled')}
-                                    </span>
-                                  )}
-                                </td>
-                                <td className="schedule-teacher-cell" data-label={t('parent.scheduleTeacher')}>
-                                  {slot.teacher_name || '-'}
-                                </td>
-                                <td data-label={t('parent.scheduleRoomCol')}>
-                                  <span className="badge badge-compact">{slot.room || '-'}</span>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
+                  {!scheduleSlotsQuery.isLoading && (
+                    <WeeklyTimetableGrid
+                      slots={sortedSlots}
+                      mode="parent"
+                      activeSemester={activeSemester}
+                      showTeacherName
+                      onSlotClick={(slot, contextDateIso) =>
+                        setSelectedScheduleSlot({ slot, contextDateIso })
+                      }
+                    />
                   )}
                 </div>
+
+                {selectedScheduleSlot &&
+                  createPortal(
+                    <div
+                      className="workspace-modal-backdrop"
+                      onClick={(event) => {
+                        if (event.target === event.currentTarget) setSelectedScheduleSlot(null);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Escape') setSelectedScheduleSlot(null);
+                      }}
+                    >
+                      <div className="workspace-modal timetable-modal" role="dialog" aria-modal="true">
+                        {(() => {
+                          const { slot, contextDateIso } = selectedScheduleSlot;
+                          const palette = resolveSlotPalette(slot.course_name, slot.color);
+                          const cancellation = contextDateIso
+                            ? slot.cancellations?.find((c) => c.cancelled_date === contextDateIso)
+                            : undefined;
+                          const dayLabel =
+                            slot.day_of_week >= 0 && slot.day_of_week <= 6
+                              ? t(`calendar.weekday.${slot.day_of_week}`)
+                              : slot.day_name;
+                          return (
+                            <>
+                              <div className="timetable-modal-header">
+                                <div className="timetable-modal-title-row">
+                                  <span
+                                    className="timetable-color-dot"
+                                    style={{ backgroundColor: palette.accent }}
+                                  />
+                                  <div>
+                                    <h2>{slot.course_name}</h2>
+                                    <p className="timetable-modal-subtitle">
+                                      {dayLabel} · {formatClock(slot.start_time, locale)} –{' '}
+                                      {formatClock(slot.end_time, locale)}
+                                    </p>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary btn-compact"
+                                  onClick={() => setSelectedScheduleSlot(null)}
+                                  aria-label={t('common.close')}
+                                >
+                                  <X size={16} />
+                                </button>
+                              </div>
+
+                              <div className="timetable-detail-rows">
+                                <div className="timetable-detail-row">
+                                  <span>{t('parent.scheduleTeacher')}</span>
+                                  <strong>{slot.teacher_name || '-'}</strong>
+                                </div>
+                                <div className="timetable-detail-row">
+                                  <span>{t('parent.scheduleRoomCol')}</span>
+                                  <strong>{slot.room || '-'}</strong>
+                                </div>
+                                {cancellation && (
+                                  <div className="timetable-detail-alert">
+                                    <strong>
+                                      {t('schedule.absentOn', {
+                                        date: formatShortDate(cancellation.cancelled_date, locale),
+                                        time: `${formatClock(slot.start_time, locale)}–${formatClock(slot.end_time, locale)}`,
+                                      })}
+                                    </strong>
+                                    {cancellation.reason && <p>{cancellation.reason}</p>}
+                                    {cancellation.replacement_date && (
+                                      <p>
+                                        {t('schedule.replacedOn', {
+                                          date: formatShortDate(cancellation.replacement_date, locale),
+                                          time: `${formatClock(cancellation.replacement_start_time || slot.start_time, locale)}–${formatClock(cancellation.replacement_end_time || slot.end_time, locale)}`,
+                                        })}
+                                        {cancellation.replacement_room
+                                          ? ` · ${cancellation.replacement_room}`
+                                          : ''}
+                                      </p>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            </>
+                          );
+                        })()}
+                      </div>
+                    </div>,
+                    document.body,
+                  )}
               </div>
             )}
 

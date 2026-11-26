@@ -1,13 +1,15 @@
 import { Suspense, lazy } from 'react';
 import type { ReactNode } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import WorkspaceRoute from './components/WorkspaceRoute';
 import { WorkspaceProvider } from './contexts/WorkspaceContext';
+import { useWorkspace } from './contexts/useWorkspace';
 import AuthenticatedLayout from './components/AuthenticatedLayout';
+import ErrorBoundary from './components/ErrorBoundary';
+import { ConfirmProvider } from './components/ConfirmDialog';
+import { queryClient } from './lib/queryClient';
 import { useLocale } from './lib/i18n';
-
-const queryClient = new QueryClient();
 
 const Login = lazy(() => import('./pages/Login'));
 const Landing = lazy(() => import('./pages/Landing'));
@@ -43,15 +45,26 @@ function PageTransition({ children }: { children: ReactNode }) {
   );
 }
 
+function RootRedirect() {
+  const { isAuthenticated, isRestoring, routeForActiveRole } = useWorkspace();
+  if (isRestoring) {
+    return <PageLoader />;
+  }
+  return <Navigate to={isAuthenticated ? routeForActiveRole() : '/login'} replace />;
+}
+
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <WorkspaceProvider>
-        <Router>
-          <Suspense fallback={<PageLoader />}>
-            <Routes>
-              {/* Public Auth Portal */}
-              <Route path="/accueil" element={<PageTransition><Landing /></PageTransition>} />
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <WorkspaceProvider>
+          <ConfirmProvider>
+            <Router>
+              <Suspense fallback={<PageLoader />}>
+                <Routes>
+                  {/* Public Auth Portal */}
+                  <Route path="/" element={<RootRedirect />} />
+                  <Route path="/accueil" element={<PageTransition><Landing /></PageTransition>} />
               <Route path="/decouvrir" element={<Navigate to="/accueil" replace />} />
               <Route path="/login" element={<PageTransition><Login /></PageTransition>} />
               <Route path="/register-school" element={<PageTransition><RegisterSchool /></PageTransition>} />
@@ -72,6 +85,7 @@ function App() {
                 <Route path="/director/fees" element={<PageTransition><WorkspaceRoute role={['principal', 'secretary']}><DirectorDashboard /></WorkspaceRoute></PageTransition>} />
                 <Route path="/director/students" element={<PageTransition><WorkspaceRoute role={['principal', 'secretary']}><DirectorDashboard /></WorkspaceRoute></PageTransition>} />
                 <Route path="/director/classes" element={<PageTransition><WorkspaceRoute role={['principal', 'secretary']}><DirectorDashboard /></WorkspaceRoute></PageTransition>} />
+                <Route path="/director/schedule" element={<PageTransition><WorkspaceRoute role={['principal', 'secretary']}><DirectorDashboard /></WorkspaceRoute></PageTransition>} />
                 <Route path="/director/team" element={<PageTransition><WorkspaceRoute role={['principal', 'secretary']}><DirectorDashboard /></WorkspaceRoute></PageTransition>} />
                 <Route path="/director/report-cards" element={<PageTransition><WorkspaceRoute role={['principal', 'secretary']}><DirectorDashboard /></WorkspaceRoute></PageTransition>} />
                 <Route path="/director/audit-log" element={<PageTransition><WorkspaceRoute role={['principal', 'secretary']}><DirectorDashboard /></WorkspaceRoute></PageTransition>} />
@@ -91,8 +105,10 @@ function App() {
             </Routes>
           </Suspense>
         </Router>
-      </WorkspaceProvider>
-    </QueryClientProvider>
+      </ConfirmProvider>
+    </WorkspaceProvider>
+  </QueryClientProvider>
+</ErrorBoundary>
   );
 }
 

@@ -95,6 +95,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen }: SidebarProps) {
           { to: '/director/monthly-report', label: t('nav.monthlyReport'), icon: CalendarRange },
           { to: '/director/students', label: t('nav.studentsParents'), icon: Users },
           { to: '/director/classes', label: t('nav.classesCourses'), icon: GraduationCap },
+          { to: '/director/schedule', label: t('nav.schedule'), icon: CalendarRange },
           { to: '/director/fees', label: t('nav.fees'), icon: Wallet },
           ...(branding?.modules?.canteen ? [{ to: '/director/canteen', label: t('nav.canteen'), icon: Utensils }] : []),
           ...(branding?.modules?.transport ? [{ to: '/director/transport', label: t('nav.transport'), icon: Bus }] : []),
@@ -278,7 +279,19 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen }: SidebarProps) {
             </button>
           )}
           {!collapsed && (
-            <button 
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="logout-btn"
+              title={t('sidebar.logout')}
+              aria-label={t('sidebar.logout')}
+            >
+              <LogOut size={16} />
+            </button>
+          )}
+          {collapsed && (
+            <button
+              type="button"
               onClick={handleLogout}
               className="logout-btn"
               title={t('sidebar.logout')}

@@ -1,41 +1,65 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Calendar, Loader2 } from 'lucide-react';
+import { Calendar, CalendarClock, Loader2, X } from 'lucide-react';
 import { api } from '../../lib/api';
-import { formatClock, formatShortDate } from '../../lib/formatters';
+import { formatClock, formatShortDate, getApiErrorMessage } from '../../lib/formatters';
 import { useLocale } from '../../lib/i18n';
+import { useConfirm } from '../confirmContextValue';
+import AbsenceReplacementModal from '../schedule/AbsenceReplacementModal';
+import WeeklyTimetableGrid from '../schedule/WeeklyTimetableGrid';
+import { resolveSlotPalette } from '../schedule/schedulePalette';
 import { TeacherSaveFeedback } from './TeacherShared';
 import {
   defaultDueDate,
+  type AddTeacherToastFn,
   type ClassCourse,
   type ScheduleExam,
   type ScheduleSlot,
   type SchoolClass,
+  type SessionCancellation,
 } from './types';
 
 interface TeacherScheduleTabProps {
   classes: SchoolClass[];
   selectedClass?: SchoolClass;
   classCourses: ClassCourse[];
-  schedule: ScheduleSlot[];
+  myId?: string;
+  mySchedule: ScheduleSlot[];
+  classSchedule: ScheduleSlot[];
+  isLoadingSchedule: boolean;
   exams: ScheduleExam[];
   isLoadingExams: boolean;
   upcomingExamsCount: number;
   onSelectClass: (schoolClass: SchoolClass) => void;
+  addToast: AddTeacherToastFn;
 }
 
 export default function TeacherScheduleTab({
   classes,
   selectedClass,
   classCourses,
-  schedule,
+  myId,
+  mySchedule,
+  classSchedule,
+  isLoadingSchedule,
   exams,
   isLoadingExams,
   upcomingExamsCount,
   onSelectClass,
+  addToast,
 }: TeacherScheduleTabProps) {
   const { t, locale } = useLocale();
+  const { confirm } = useConfirm();
   const queryClient = useQueryClient();
+  const [scopeMode, setScopeMode] = useState<'my' | 'class'>('my');
+  const [slotPickerOpen, setSlotPickerOpen] = useState(false);
+  const [absenceContext, setAbsenceContext] = useState<{
+    slot: ScheduleSlot;
+    initialDateIso?: string;
+    existing?: SessionCancellation | null;
+  } | null>(null);
+
   const [examForm, setExamForm] = useState({
     courseId: '',
     subject: '',
@@ -72,6 +96,38 @@ export default function TeacherScheduleTab({
 
     return () => window.clearTimeout(syncTimer);
   }, [classCourses, selectedClass?.subject]);
+
+  const classNamesById = useMemo(
+    () => Object.fromEntries(classes.map((c) => [c.id, c.name])),
+    [classes],
+  );
+
+  const displayedSlots = scopeMode === 'my' ? mySchedule : classSchedule;
+  const ownSlots = useMemo(
+    () =>
+      mySchedule.length > 0
+        ? mySchedule
+        : classSchedule.filter((slot) => Boolean(myId) && slot.teacher_id === myId),
+    [mySchedule, classSchedule, myId],
+  );
+
+  const invalidateSchedules = () => {
+    void queryClient.invalidateQueries({ queryKey: ['teacher', 'my-schedule'] });
+    void queryClient.invalidateQueries({ queryKey: ['teacher', 'class-schedule'] });
+  };
+
+  const restoreCancellationMutation = useMutation({
+    mutationFn: async ({ slotId, cancellationId }: { slotId: string; cancellationId: string }) => {
+      await api.delete(`/schedule/${slotId}/cancellations/${cancellationId}`);
+    },
+    onSuccess: () => {
+      invalidateSchedules();
+      addToast(t('schedule.toast.sessionRestored'), 'success');
+    },
+    onError: (err) => {
+      addToast(getApiErrorMessage(err), 'error');
+    },
+  });
 
   const publishExamMutation = useMutation({
     mutationFn: async () => {
@@ -111,43 +167,179 @@ export default function TeacherScheduleTab({
     publishExamMutation.mutate();
   };
 
+  const handleOpenAbsenceAction = () => {
+    if (ownSlots.length === 1) {
+      setAbsenceContext({ slot: ownSlots[0] });
+    } else if (ownSlots.length > 1) {
+      setSlotPickerOpen(true);
+    }
+  };
+
   return (
     <div className="animate-fade-in" role="tabpanel">
-      <h3 className="dashboard-section-title dashboard-section-title--tight">{t('teacher.scheduleTitle')}</h3>
-      <p className="dashboard-section-copy dashboard-section-copy--spaced">{t('teacher.scheduleCopy')}</p>
-
-      {schedule.length === 0 ? (
-        <p className="empty-list-copy">{t('teacher.emptySchedule')}</p>
-      ) : (
-        <div className="premium-table-wrapper">
-          <table className="premium-table">
-            <thead>
-              <tr>
-                <th>{t('teacher.day')}</th>
-                <th>{t('teacher.timeSlot')}</th>
-                <th>{t('teacher.class')}</th>
-                <th>{t('teacher.room')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {schedule.map((slot) => {
-                const className = classes.find((schoolClass) => schoolClass.id === slot.class_id)?.name || '-';
-                const dayLabel =
-                  slot.day_of_week >= 0 && slot.day_of_week <= 6
-                    ? t(`calendar.weekday.${slot.day_of_week}`)
-                    : slot.day_name;
-                return (
-                  <tr key={slot.id}>
-                    <td className="table-cell-primary">{dayLabel}</td>
-                    <td>{formatClock(slot.start_time, locale)} - {formatClock(slot.end_time, locale)}</td>
-                    <td className="table-cell-strong">{className} - {slot.course_name}</td>
-                    <td><span className="badge badge-compact">{slot.room || '-'}</span></td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+      <div className="dashboard-toolbar">
+        <div>
+          <h3 className="dashboard-section-title dashboard-section-title--tight">{t('teacher.scheduleTitle')}</h3>
+          <p className="dashboard-section-copy">{t('teacher.scheduleCopy')}</p>
         </div>
+        <div className="management-actions timetable-no-print">
+          <div className="timetable-segmented" role="group" aria-label={t('schedule.teacher.scopeLabel')}>
+            <button
+              type="button"
+              className={`timetable-segmented-btn ${scopeMode === 'my' ? 'timetable-segmented-btn--active' : ''}`}
+              onClick={() => setScopeMode('my')}
+            >
+              {t('schedule.teacher.myPlanning')}
+            </button>
+            <button
+              type="button"
+              className={`timetable-segmented-btn ${scopeMode === 'class' ? 'timetable-segmented-btn--active' : ''}`}
+              onClick={() => setScopeMode('class')}
+            >
+              {t('schedule.teacher.classPlanning')}
+            </button>
+          </div>
+          {ownSlots.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-primary btn-compact"
+              onClick={handleOpenAbsenceAction}
+            >
+              <CalendarClock size={15} /> {t('schedule.absence.openAction')}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {scopeMode === 'class' && classes.length > 0 && selectedClass && (
+        <div className="timetable-filter-bar">
+          <div className="form-group">
+            <label className="form-label" htmlFor="teacher-schedule-class-select">
+              {t('teacher.class')}
+            </label>
+            <select
+              id="teacher-schedule-class-select"
+              className="form-input"
+              value={selectedClass.id}
+              onChange={(event) => {
+                const next = classes.find((c) => c.id === event.target.value);
+                if (next) onSelectClass(next);
+              }}
+            >
+              {classes.map((schoolClass) => (
+                <option key={schoolClass.id} value={schoolClass.id}>
+                  {schoolClass.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
+
+      {isLoadingSchedule ? (
+        <p className="empty-list-copy">{t('common.loading')}</p>
+      ) : (
+        <WeeklyTimetableGrid
+          slots={displayedSlots}
+          mode="teacher"
+          currentUserId={myId}
+          showClassName={scopeMode === 'my'}
+          showTeacherName={scopeMode === 'class'}
+          classNamesById={classNamesById}
+          onSlotClick={(slot, contextDateIso) => {
+            if (!myId || slot.teacher_id === myId) {
+              setAbsenceContext({ slot, initialDateIso: contextDateIso });
+            }
+          }}
+          onReplacementClick={(slot, cancellation) => {
+            if (!myId || slot.teacher_id === myId) {
+              setAbsenceContext({ slot, existing: cancellation });
+            }
+          }}
+          onRestoreCancellation={(slot, cancellation) => {
+            void confirm({ message: t('schedule.absence.restoreConfirm') }).then((ok) => {
+              if (ok) {
+                restoreCancellationMutation.mutate({
+                  slotId: slot.id,
+                  cancellationId: cancellation.id,
+                });
+              }
+            });
+          }}
+        />
+      )}
+
+      {slotPickerOpen &&
+        createPortal(
+          <div
+            className="workspace-modal-backdrop"
+            onClick={(event) => {
+              if (event.target === event.currentTarget) setSlotPickerOpen(false);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') setSlotPickerOpen(false);
+            }}
+          >
+            <div className="workspace-modal timetable-modal" role="dialog" aria-modal="true">
+              <div className="timetable-modal-header">
+                <h2>{t('schedule.teacher.pickSlotTitle')}</h2>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-compact"
+                  onClick={() => setSlotPickerOpen(false)}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+              <p className="dashboard-section-copy dashboard-section-copy--spaced">
+                {t('schedule.teacher.pickSlotCopy')}
+              </p>
+              <div className="timetable-slot-picker-list">
+                {ownSlots.map((slot) => {
+                  const palette = resolveSlotPalette(slot.course_name, slot.color);
+                  const classNameLabel = slot.class_name || classNamesById[slot.class_id] || '';
+                  return (
+                    <button
+                      key={slot.id}
+                      type="button"
+                      className="timetable-slot-picker-item"
+                      onClick={() => {
+                        setSlotPickerOpen(false);
+                        setAbsenceContext({ slot });
+                      }}
+                    >
+                      <span className="timetable-color-dot" style={{ backgroundColor: palette.accent }} />
+                      <div className="timetable-slot-picker-info">
+                        <strong>
+                          {slot.course_name}
+                          {classNameLabel ? ` · ${classNameLabel}` : ''}
+                        </strong>
+                        <span>
+                          {t(`calendar.weekday.${slot.day_of_week}`)} ·{' '}
+                          {formatClock(slot.start_time, locale)} – {formatClock(slot.end_time, locale)}
+                          {slot.room ? ` · ${slot.room}` : ''}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+
+      {absenceContext && (
+        <AbsenceReplacementModal
+          slot={absenceContext.slot}
+          initialDateIso={absenceContext.initialDateIso}
+          existingCancellation={absenceContext.existing}
+          onClose={() => setAbsenceContext(null)}
+          onSaved={(message) => {
+            invalidateSchedules();
+            addToast(message, 'success');
+          }}
+        />
       )}
 
       {selectedClass && (

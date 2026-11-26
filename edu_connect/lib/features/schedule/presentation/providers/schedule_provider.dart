@@ -76,6 +76,8 @@ class ScheduleNotifier extends StateNotifier<ScheduleState> {
     required String startTime,
     required String endTime,
     String? room,
+    String? color,
+    String? semesterId,
   }) async {
     try {
       await _repo.createSlot(
@@ -86,6 +88,8 @@ class ScheduleNotifier extends StateNotifier<ScheduleState> {
         startTime: startTime,
         endTime: endTime,
         room: room,
+        color: color,
+        semesterId: semesterId,
       );
       await load();
       state = state.copyWith(
@@ -105,6 +109,8 @@ class ScheduleNotifier extends StateNotifier<ScheduleState> {
     String? startTime,
     String? endTime,
     String? room,
+    String? color,
+    String? semesterId,
   }) async {
     try {
       await _repo.updateSlot(
@@ -115,6 +121,8 @@ class ScheduleNotifier extends StateNotifier<ScheduleState> {
         startTime: startTime,
         endTime: endTime,
         room: room,
+        color: color,
+        semesterId: semesterId,
       );
       await load();
       state = state.copyWith(
@@ -143,16 +151,79 @@ class ScheduleNotifier extends StateNotifier<ScheduleState> {
     required String slotId,
     required String cancelledDate,
     String? reason,
+    String? replacementDate,
+    String? replacementStartTime,
+    String? replacementEndTime,
+    String? replacementRoom,
   }) async {
     try {
       await _repo.cancelSession(
         slotId: slotId,
         cancelledDate: cancelledDate,
         reason: reason,
+        replacementDate: replacementDate,
+        replacementStartTime: replacementStartTime,
+        replacementEndTime: replacementEndTime,
+        replacementRoom: replacementRoom,
+      );
+      await load();
+      final hasReplacement =
+          replacementDate != null && replacementDate.isNotEmpty;
+      state = state.copyWith(
+          successMessage: hasReplacement
+              ? 'Absence et remplacement enregistrés. Parents et direction notifiés.'
+              : 'Séance annulée. Parents et direction notifiés.');
+      return true;
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+      return false;
+    }
+  }
+
+  Future<bool> updateCancellation({
+    required String slotId,
+    required String cancellationId,
+    String? reason,
+    String? replacementDate,
+    String? replacementStartTime,
+    String? replacementEndTime,
+    String? replacementRoom,
+    bool clearReplacement = false,
+  }) async {
+    try {
+      await _repo.updateCancellation(
+        slotId: slotId,
+        cancellationId: cancellationId,
+        reason: reason,
+        replacementDate: replacementDate,
+        replacementStartTime: replacementStartTime,
+        replacementEndTime: replacementEndTime,
+        replacementRoom: replacementRoom,
+        clearReplacement: clearReplacement,
       );
       await load();
       state = state.copyWith(
-          successMessage: 'Séance annulée. Les parents ont été notifiés.');
+          successMessage:
+              'Remplacement mis à jour. Parents et direction notifiés.');
+      return true;
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+      return false;
+    }
+  }
+
+  Future<bool> deleteCancellation({
+    required String slotId,
+    required String cancellationId,
+  }) async {
+    try {
+      await _repo.deleteCancellation(
+        slotId: slotId,
+        cancellationId: cancellationId,
+      );
+      await load();
+      state = state.copyWith(
+          successMessage: 'Séance rétablie comme prévu. Parents notifiés.');
       return true;
     } catch (e) {
       state = state.copyWith(error: e.toString());

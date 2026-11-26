@@ -1,0 +1,726 @@
+/* ═══════════════════════════════════════════════════════════════
+   Color-Coded Weekly Timetable (Days on Columns, Hours on Rows)
+   ═══════════════════════════════════════════════════════════════ */
+
+.timetable-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.timetable-trimester-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--primary-soft, rgba(13, 101, 93, 0.08));
+  border: 1px solid rgba(13, 101, 93, 0.22);
+}
+
+.timetable-trimester-pill {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 13.5px;
+  color: var(--primary);
+}
+
+.timetable-trimester-dates {
+  font-weight: 500;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.timetable-trimester-note {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.timetable-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.timetable-toolbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.timetable-segmented {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: var(--radius-md);
+  background: var(--paper-muted, #ebe9e1);
+  border: 1px solid var(--surface-border);
+}
+
+.timetable-segmented-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: calc(var(--radius-md) - 2px);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.timetable-segmented-btn--active {
+  background: var(--surface-color);
+  color: var(--primary);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.timetable-week-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.timetable-week-range {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-inline-start: 4px;
+}
+
+.timetable-preset-select {
+  width: auto;
+  min-width: 148px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.timetable-filter-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.timetable-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.timetable-legend-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.timetable-color-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.timetable-changes-strip {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(182, 75, 67, 0.05);
+  border: 1px solid rgba(182, 75, 67, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.timetable-changes-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--danger);
+  font-size: 13.5px;
+}
+
+.timetable-changes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.timetable-change-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-color);
+  border: 1px solid var(--surface-border);
+}
+
+.timetable-change-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.timetable-change-main .timetable-color-dot {
+  margin-top: 5px;
+}
+
+.timetable-change-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--text-primary);
+}
+
+.timetable-change-absent-tag {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--danger);
+  background: rgba(182, 75, 67, 0.1);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.timetable-change-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 12.5px;
+}
+
+.timetable-change-replacement-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: var(--success);
+  background: rgba(36, 122, 89, 0.11);
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.timetable-change-noreplace {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.timetable-change-reason {
+  color: var(--text-muted);
+}
+
+.timetable-change-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.timetable-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 40px 20px;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--surface-border);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.timetable-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-color);
+}
+
+.timetable-grid {
+  display: grid;
+  min-width: 760px;
+  position: relative;
+}
+
+.timetable-corner-cell {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  background: var(--paper-muted, #ebe9e1);
+  border-bottom: 1px solid var(--surface-border);
+  border-inline-end: 1px solid var(--surface-border);
+}
+
+.timetable-day-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 9px 8px;
+  background: var(--paper-muted, #ebe9e1);
+  border-bottom: 1px solid var(--surface-border);
+  border-inline-end: 1px solid var(--surface-border);
+  text-align: center;
+}
+
+.timetable-day-header:last-of-type {
+  border-inline-end: none;
+}
+
+.timetable-day-header--today {
+  background: var(--primary-soft, #e5eeea);
+  box-shadow: inset 0 -3px 0 var(--primary);
+}
+
+.timetable-day-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.timetable-day-header--today .timetable-day-name {
+  color: var(--primary);
+}
+
+.timetable-day-date {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.timetable-time-col {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 3;
+  background: var(--surface-color);
+  border-inline-end: 1px solid var(--surface-border);
+}
+
+.timetable-time-tick {
+  position: relative;
+  border-bottom: 1px solid var(--surface-border);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.timetable-day-col {
+  position: relative;
+  border-inline-end: 1px solid var(--surface-border);
+  background: var(--surface-color);
+}
+
+.timetable-day-col:last-child {
+  border-inline-end: none;
+}
+
+.timetable-day-col--today {
+  background: rgba(13, 101, 93, 0.025);
+}
+
+.timetable-hour-cell {
+  position: relative;
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.timetable-hour-cell--clickable {
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.timetable-hour-cell--clickable:hover {
+  background: rgba(13, 101, 93, 0.05);
+}
+
+.timetable-half-hour-line {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-inline-end: 0;
+  top: 50%;
+  border-top: 1px dashed rgba(99, 113, 109, 0.22);
+  pointer-events: none;
+}
+
+.timetable-slot-card {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  border-inline-start-width: 4px;
+  text-align: start;
+  overflow: hidden;
+  font-family: inherit;
+  box-shadow: 0 1px 2px rgba(24, 48, 46, 0.07);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.timetable-slot-card--interactive {
+  cursor: pointer;
+}
+
+.timetable-slot-card--interactive:hover {
+  z-index: 5;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(24, 48, 46, 0.14);
+}
+
+.timetable-slot-card--cancelled {
+  background: #fdf2f2;
+  border-color: rgba(182, 75, 67, 0.35);
+  border-inline-start-color: var(--danger);
+  color: #7f1d1d;
+}
+
+.timetable-slot-card--replacement {
+  border-style: dashed;
+  border-width: 1.5px;
+  border-inline-start-width: 4px;
+  border-inline-start-style: solid;
+}
+
+.timetable-slot-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+
+.timetable-slot-time {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.88;
+  white-space: nowrap;
+}
+
+.timetable-slot-badge {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.timetable-slot-badge--cancelled {
+  background: var(--danger);
+  color: #ffffff;
+}
+
+.timetable-slot-course {
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timetable-slot-course--cancelled {
+  text-decoration: line-through;
+}
+
+.timetable-slot-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font-size: 11px;
+  opacity: 0.9;
+  min-width: 0;
+}
+
+.timetable-slot-detail {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timetable-slot-class-chip {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.timetable-slot-moved-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--success);
+  background: rgba(36, 122, 89, 0.12);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+/* ── Modals & Pickers ── */
+.timetable-modal {
+  max-width: 560px;
+  width: min(560px, calc(100vw - 24px));
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.timetable-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.timetable-modal-header h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.timetable-modal-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.timetable-modal-title-row .timetable-color-dot {
+  margin-top: 6px;
+  width: 12px;
+  height: 12px;
+}
+
+.timetable-modal-subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.timetable-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.timetable-chip-btn {
+  border: 1px solid var(--surface-border);
+  background: var(--surface-color);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.timetable-chip-btn--active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.timetable-replacement-box {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--surface-border);
+  background: var(--paper-muted, #ebe9e1);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.timetable-replacement-toggle {
+  margin-bottom: 0;
+  align-items: flex-start;
+}
+
+.timetable-replacement-toggle span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.timetable-replacement-toggle small {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.timetable-replacement-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.timetable-notify-hint {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.timetable-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.timetable-modal-actions--spread {
+  justify-content: space-between;
+}
+
+.timetable-color-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.timetable-color-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+
+.timetable-color-swatch--active {
+  transform: scale(1.12);
+}
+
+.timetable-slot-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.timetable-slot-picker-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--surface-border);
+  background: var(--surface-color);
+  text-align: start;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.timetable-slot-picker-item:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft, rgba(13, 101, 93, 0.06));
+}
+
+.timetable-slot-picker-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.timetable-slot-picker-info strong {
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.timetable-slot-picker-info span {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.timetable-detail-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.timetable-detail-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--paper-muted, #ebe9e1);
+  font-size: 13.5px;
+}
+
+.timetable-detail-alert {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(182, 75, 67, 0.08);
+  border: 1px solid rgba(182, 75, 67, 0.28);
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.timetable-detail-alert p {
+  margin: 0;
+}
+
+@media print {
+  .premium-sidebar,
+  .dashboard-header,
+  .management-tabs,
+  .tab-bar,
+  .parent-primary-nav,
+  .parent-secondary-tabs,
+  .timetable-no-print,
+  .teacher-exam-planner {
+    display: none !important;
+  }
+
+  .timetable-scroll {
+    overflow: visible !important;
+    border: 1px solid #cbd5e1;
+  }
+
+  .timetable-slot-card,
+  .timetable-legend-pill,
+  .timetable-trimester-banner {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

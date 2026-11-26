@@ -114,6 +114,7 @@ export type StaffInviteRole = 'teacher' | 'secretary' | 'nurse' | 'canteen' | 'd
 export interface StaffMember extends Teacher {
   role: string;
   invite_code?: string | null;
+  has_pending_invite?: boolean;
   deactivated_at?: string | null;
 }
 
@@ -142,6 +143,7 @@ export type DirectorTab =
   | 'transport'
   | 'students'
   | 'classes'
+  | 'schedule'
   | 'team'
   | 'reports'
   | 'announcements'

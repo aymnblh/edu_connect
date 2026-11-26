@@ -1341,4 +1341,409 @@ export const academicsTranslations: TranslationMap = {
     ar: 'امسح للتحقق من صحة هذا الكشف.',
     en: 'Scan to check this report card is genuine.',
   },
+  'schedule.trimesterFixedNamed': {
+    fr: 'Planning fixe — {name}',
+    ar: 'جدول ثابت — {name}',
+    en: 'Fixed timetable — {name}',
+  },
+  'schedule.trimesterFixedDefault': {
+    fr: 'Planning hebdomadaire fixe du trimestre',
+    ar: 'الجدول الأسبوعي الثابت للفصل',
+    en: 'Fixed trimester weekly timetable',
+  },
+  'schedule.trimesterFixedHint': {
+    fr: 'Même emploi du temps chaque semaine du trimestre, sauf absence ou remplacement.',
+    ar: 'نفس البرنامج كل أسبوع طوال الفصل، باستثناء الغياب أو الحصة التعويضية.',
+    en: 'Same weekly schedule all term, except reported absences or replacements.',
+  },
+  'schedule.viewModeLabel': {
+    fr: 'Mode d\'affichage du planning',
+    ar: 'طريقة عرض الجدول',
+    en: 'Timetable view mode',
+  },
+  'schedule.viewWeek': {
+    fr: 'Vue semaine',
+    ar: 'عرض الأسبوع',
+    en: 'Week view',
+  },
+  'schedule.viewTemplate': {
+    fr: 'Modèle fixe',
+    ar: 'النموذج الثابت',
+    en: 'Fixed template',
+  },
+  'schedule.prevWeek': {
+    fr: 'Semaine précédente',
+    ar: 'الأسبوع السابق',
+    en: 'Previous week',
+  },
+  'schedule.nextWeek': {
+    fr: 'Semaine suivante',
+    ar: 'الأسبوع التالي',
+    en: 'Next week',
+  },
+  'schedule.today': {
+    fr: 'Aujourd\'hui',
+    ar: 'اليوم',
+    en: 'Today',
+  },
+  'schedule.weekFormatLabel': {
+    fr: 'Jours de la semaine scolaire',
+    ar: 'أيام الأسبوع الدراسي',
+    en: 'School week days',
+  },
+  'schedule.preset.sunThu': {
+    fr: 'Dim – Jeu',
+    ar: 'الأحد – الخميس',
+    en: 'Sun – Thu',
+  },
+  'schedule.preset.monFri': {
+    fr: 'Lun – Ven',
+    ar: 'الإثنين – الجمعة',
+    en: 'Mon – Fri',
+  },
+  'schedule.preset.monSat': {
+    fr: 'Lun – Sam',
+    ar: 'الإثنين – السبت',
+    en: 'Mon – Sat',
+  },
+  'schedule.print': {
+    fr: 'Imprimer',
+    ar: 'طباعة',
+    en: 'Print',
+  },
+  'schedule.legendLabel': {
+    fr: 'Couleurs des matières',
+    ar: 'ألوان المواد',
+    en: 'Subject colors',
+  },
+  'schedule.hourHeader': {
+    fr: 'Heure',
+    ar: 'الساعة',
+    en: 'Hour',
+  },
+  'schedule.emptyGrid': {
+    fr: 'Aucun cours programmé dans cet emploi du temps.',
+    ar: 'لا توجد حصص مبرمجة في هذا الجدول.',
+    en: 'No classes scheduled in this timetable yet.',
+  },
+  'schedule.changesTitle': {
+    fr: 'Absences et remplacements à venir',
+    ar: 'الغيابات والحصص التعويضية القادمة',
+    en: 'Upcoming absences & replacements',
+  },
+  'schedule.absentOn': {
+    fr: 'Absent le {date} ({time})',
+    ar: 'غائب يوم {date} ({time})',
+    en: 'Absent on {date} ({time})',
+  },
+  'schedule.replacedOn': {
+    fr: 'Remplacé le {date} · {time}',
+    ar: 'تعويض يوم {date} · {time}',
+    en: 'Replaced on {date} · {time}',
+  },
+  'schedule.notReplacedYet': {
+    fr: 'Séance annulée sans remplacement',
+    ar: 'حصة ملغاة دون تعويض',
+    en: 'Cancelled without replacement',
+  },
+  'schedule.restoreShort': {
+    fr: 'Rétablir',
+    ar: 'استعادة',
+    en: 'Restore',
+  },
+  'schedule.replacementBadge': {
+    fr: 'Remplacement',
+    ar: 'تعويض',
+    en: 'Makeup',
+  },
+  'schedule.cancelledBadge': {
+    fr: 'Absent / Annulé',
+    ar: 'غائب / ملغى',
+    en: 'Absent / Cancelled',
+  },
+  'schedule.replacesDate': {
+    fr: 'Remplace le {date}',
+    ar: 'يعوض {date}',
+    en: 'Replaces {date}',
+  },
+  'schedule.teacherClickHint': {
+    fr: 'Cliquer pour signaler une absence ou choisir une date de remplacement',
+    ar: 'انقر للإبلاغ عن غياب أو اختيار موعد تعويض',
+    en: 'Click to report an absence or choose a replacement date',
+  },
+  'schedule.absence.title': {
+    fr: 'Signaler une absence / remplacer',
+    ar: 'الإبلاغ عن غياب / تعويض',
+    en: 'Report absence / replace session',
+  },
+  'schedule.absence.editTitle': {
+    fr: 'Modifier l\'absence ou le remplacement',
+    ar: 'تعديل الغياب أو موعد التعويض',
+    en: 'Edit absence or replacement',
+  },
+  'schedule.absence.openAction': {
+    fr: 'Signaler une absence / remplacer',
+    ar: 'إبلاغ عن غياب / تعويض',
+    en: 'Report absence / replace',
+  },
+  'schedule.absence.dateLabel': {
+    fr: 'Date d\'absence',
+    ar: 'تاريخ الغياب',
+    en: 'Absence date',
+  },
+  'schedule.absence.quickDates': {
+    fr: 'Prochaines séances',
+    ar: 'الحصص القادمة',
+    en: 'Next sessions',
+  },
+  'schedule.absence.reasonLabel': {
+    fr: 'Motif (optionnel)',
+    ar: 'السبب (اختياري)',
+    en: 'Reason (optional)',
+  },
+  'schedule.absence.reasonPlaceholder': {
+    fr: 'Ex. maladie, formation pédagogique, empêchement...',
+    ar: 'مثال: مرض، تكوين، ظرف طارئ...',
+    en: 'e.g. illness, training, unavailable...',
+  },
+  'schedule.reason.illness': {
+    fr: 'Maladie',
+    ar: 'مرض',
+    en: 'Illness',
+  },
+  'schedule.reason.training': {
+    fr: 'Formation',
+    ar: 'تكوين',
+    en: 'Training',
+  },
+  'schedule.reason.unavailable': {
+    fr: 'Empêchement',
+    ar: 'ظرف طارئ',
+    en: 'Unavailable',
+  },
+  'schedule.replacement.toggleTitle': {
+    fr: 'Choisir une date de remplacement',
+    ar: 'اختيار تاريخ تعويض للحصة',
+    en: 'Choose a replacement date',
+  },
+  'schedule.replacement.toggleHint': {
+    fr: 'Planifiez une séance de rattrapage visible directement dans le planning.',
+    ar: 'برمجوا حصة تعويضية تظهر مباشرة في جدول الحصص.',
+    en: 'Schedule a makeup session shown directly on the timetable.',
+  },
+  'schedule.replacement.dateLabel': {
+    fr: 'Date de remplacement',
+    ar: 'تاريخ التعويض',
+    en: 'Replacement date',
+  },
+  'schedule.replacement.startLabel': {
+    fr: 'Heure début (remplacement)',
+    ar: 'بداية التعويض',
+    en: 'Replacement start',
+  },
+  'schedule.replacement.endLabel': {
+    fr: 'Heure fin (remplacement)',
+    ar: 'نهاية التعويض',
+    en: 'Replacement end',
+  },
+  'schedule.replacement.roomLabel': {
+    fr: 'Salle (remplacement)',
+    ar: 'قاعة التعويض',
+    en: 'Replacement room',
+  },
+  'schedule.absence.notifyHint': {
+    fr: 'Les parents de la classe et la direction seront notifiés automatiquement.',
+    ar: 'سيتم إشعار أولياء القسم والإدارة تلقائيا.',
+    en: 'Class parents and school administration are notified automatically.',
+  },
+  'schedule.absence.confirmWithReplacement': {
+    fr: 'Enregistrer l\'absence et le remplacement',
+    ar: 'حفظ الغياب وموعد التعويض',
+    en: 'Save absence & replacement',
+  },
+  'schedule.absence.confirmCancelOnly': {
+    fr: 'Confirmer l\'annulation',
+    ar: 'تأكيد الإلغاء',
+    en: 'Confirm cancellation',
+  },
+  'schedule.absence.updateButton': {
+    fr: 'Mettre à jour',
+    ar: 'تحديث',
+    en: 'Update',
+  },
+  'schedule.absence.restoreButton': {
+    fr: 'Rétablir la séance',
+    ar: 'استعادة الحصة',
+    en: 'Restore session',
+  },
+  'schedule.absence.restoreConfirm': {
+    fr: 'Rétablir cette séance comme initialement prévue et prévenir les parents ?',
+    ar: 'استعادة هذه الحصة كما كانت مبرمجة وإشعار الأولياء؟',
+    en: 'Restore this session as originally scheduled and notify parents?',
+  },
+  'schedule.director.title': {
+    fr: 'Emplois du temps des classes',
+    ar: 'جداول الحصص للأقسام',
+    en: 'Class timetables',
+  },
+  'schedule.director.copy': {
+    fr: 'Organisez le planning hebdomadaire fixe par trimestre avec couleurs par matière et gestion des remplacements.',
+    ar: 'نظموا الجدول الأسبوعي الثابت لكل فصل بألوان المواد وإدارة الحصص التعويضية.',
+    en: 'Manage each class\'s fixed trimester timetable with subject colors and replacement sessions.',
+  },
+  'schedule.director.addSlot': {
+    fr: 'Ajouter un créneau',
+    ar: 'إضافة حصة',
+    en: 'Add slot',
+  },
+  'schedule.director.editSlot': {
+    fr: 'Modifier le créneau',
+    ar: 'تعديل الحصة',
+    en: 'Edit slot',
+  },
+  'schedule.director.newSlot': {
+    fr: 'Nouveau créneau',
+    ar: 'حصة جديدة',
+    en: 'New slot',
+  },
+  'schedule.director.trimesterFilter': {
+    fr: 'Trimestre affiché',
+    ar: 'الفصل المعروض',
+    en: 'Displayed term',
+  },
+  'schedule.director.trimesterScope': {
+    fr: 'Validité du créneau',
+    ar: 'نطاق الحصة',
+    en: 'Term scope',
+  },
+  'schedule.director.allTrimestersFixed': {
+    fr: 'Toute l\'année / Tous trimestres',
+    ar: 'كل السنة / جميع الفصول',
+    en: 'All terms (fixed year-round)',
+  },
+  'schedule.director.colorLabel': {
+    fr: 'Couleur de la matière',
+    ar: 'لون المادة',
+    en: 'Subject color',
+  },
+  'schedule.director.clickToAdd': {
+    fr: 'Cliquer pour ajouter un cours le {day} à {time}',
+    ar: 'انقر لإضافة حصة يوم {day} على {time}',
+    en: 'Click to add a class on {day} at {time}',
+  },
+  'schedule.director.deleteConfirm': {
+    fr: 'Supprimer définitivement ce créneau du planning ?',
+    ar: 'حذف هذه الحصة نهائيا من الجدول؟',
+    en: 'Delete this recurring slot from the timetable?',
+  },
+  'schedule.director.copyTrimester': {
+    fr: 'Copier vers un trimestre',
+    ar: 'نسخ إلى فصل آخر',
+    en: 'Copy to another term',
+  },
+  'schedule.director.copySource': {
+    fr: 'Trimestre source',
+    ar: 'الفصل المصدر',
+    en: 'Source term',
+  },
+  'schedule.director.copyTarget': {
+    fr: 'Trimestre cible',
+    ar: 'الفصل الهدف',
+    en: 'Target term',
+  },
+  'schedule.director.copyConfirm': {
+    fr: 'Copier le planning',
+    ar: 'نسخ الجدول',
+    en: 'Copy timetable',
+  },
+  'schedule.teacher.scopeLabel': {
+    fr: 'Affichage enseignant',
+    ar: 'عرض الأستاذ',
+    en: 'Teacher view',
+  },
+  'schedule.teacher.myPlanning': {
+    fr: 'Mon planning',
+    ar: 'جدولي',
+    en: 'My timetable',
+  },
+  'schedule.teacher.classPlanning': {
+    fr: 'Planning de la classe',
+    ar: 'جدول القسم',
+    en: 'Class timetable',
+  },
+  'schedule.teacher.pickSlotTitle': {
+    fr: 'Choisir le cours concerné',
+    ar: 'اختيار الحصة المعنية',
+    en: 'Select the class session',
+  },
+  'schedule.teacher.pickSlotCopy': {
+    fr: 'Sélectionnez le créneau pour lequel vous souhaitez signaler une absence ou planifier un remplacement.',
+    ar: 'اختر الحصة التي تريد الإبلاغ عن غياب فيها أو برمجة تعويض لها.',
+    en: 'Choose the slot you want to mark absent or schedule a replacement for.',
+  },
+  'schedule.error.courseRequired': {
+    fr: 'Indiquez la matière.',
+    ar: 'أدخل اسم المادة.',
+    en: 'Course name is required.',
+  },
+  'schedule.error.teacherRequired': {
+    fr: 'Choisissez un enseignant.',
+    ar: 'اختر أستاذا.',
+    en: 'Teacher is required.',
+  },
+  'schedule.error.timeRange': {
+    fr: 'L\'heure de fin doit être après l\'heure de début.',
+    ar: 'يجب أن يكون وقت النهاية بعد وقت البداية.',
+    en: 'End time must be after start time.',
+  },
+  'schedule.error.absenceDateRequired': {
+    fr: 'Choisissez la date d\'absence.',
+    ar: 'اختر تاريخ الغياب.',
+    en: 'Absence date is required.',
+  },
+  'schedule.error.replacementDateRequired': {
+    fr: 'Choisissez une date de remplacement.',
+    ar: 'اختر تاريخ التعويض.',
+    en: 'Replacement date is required.',
+  },
+  'schedule.error.replacementSameSlot': {
+    fr: 'Le remplacement doit être à une autre date ou un autre horaire.',
+    ar: 'يجب أن يكون التعويض في تاريخ أو توقيت مختلف.',
+    en: 'Replacement must use a different date or time.',
+  },
+  'schedule.toast.slotCreated': {
+    fr: 'Créneau ajouté au planning.',
+    ar: 'تمت إضافة الحصة إلى الجدول.',
+    en: 'Slot added to timetable.',
+  },
+  'schedule.toast.slotUpdated': {
+    fr: 'Créneau mis à jour.',
+    ar: 'تم تحديث الحصة.',
+    en: 'Slot updated.',
+  },
+  'schedule.toast.slotDeleted': {
+    fr: 'Créneau supprimé.',
+    ar: 'تم حذف الحصة.',
+    en: 'Slot deleted.',
+  },
+  'schedule.toast.absenceSaved': {
+    fr: 'Absence enregistrée. Parents et direction notifiés.',
+    ar: 'تم تسجيل الغياب وإشعار الأولياء والإدارة.',
+    en: 'Absence saved. Parents and admin notified.',
+  },
+  'schedule.toast.absenceReplaced': {
+    fr: 'Absence et date de remplacement enregistrées. Parents et direction notifiés.',
+    ar: 'تم تسجيل الغياب وموعد التعويض وإشعار الأولياء والإدارة.',
+    en: 'Absence and replacement scheduled. Parents and admin notified.',
+  },
+  'schedule.toast.sessionRestored': {
+    fr: 'Séance rétablie comme prévu.',
+    ar: 'تمت استعادة الحصة كما كان مقررا.',
+    en: 'Session restored as scheduled.',
+  },
+  'schedule.toast.trimesterCopied': {
+    fr: '{count} créneau(x) copié(s) vers le trimestre cible.',
+    ar: 'تم نسخ {count} حصة إلى الفصل المحدد.',
+    en: '{count} slot(s) copied to the target term.',
+  },
 };

@@ -23,6 +23,7 @@ class ScheduleSlot(Base):
     school_id: Mapped[str] = mapped_column(String(36), ForeignKey("schools.id", ondelete="CASCADE"), nullable=False, index=True)
     class_id: Mapped[str] = mapped_column(String(36), ForeignKey("classes.id", ondelete="CASCADE"), nullable=False, index=True)
     course_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("courses.id", ondelete="CASCADE"), nullable=True, index=True)
+    semester_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("semesters.id", ondelete="SET NULL"), nullable=True, index=True)
     # Will become FK to courses in Axe ③ — kept as string for now -> Migrating now!
     course_name: Mapped[str] = mapped_column(String(255), nullable=False)
     teacher_id: Mapped[str] = mapped_column(String(128), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
@@ -30,11 +31,13 @@ class ScheduleSlot(Base):
     start_time: Mapped[str] = mapped_column(String(5), nullable=False)  # "HH:MM"
     end_time: Mapped[str] = mapped_column(String(5), nullable=False)    # "HH:MM"
     room: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    color: Mapped[str | None] = mapped_column(String(20), nullable=True)
     created_by: Mapped[str] = mapped_column(String(128), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
 
     cls: Mapped["Class"] = relationship("Class")
+    semester: Mapped["Semester | None"] = relationship("Semester")
     teacher: Mapped["User"] = relationship("User", foreign_keys=[teacher_id])
     created_by_user: Mapped["User"] = relationship("User", foreign_keys=[created_by])
     cancellations: Mapped[list["SessionCancellation"]] = relationship(
@@ -44,9 +47,10 @@ class ScheduleSlot(Base):
 
 class SessionCancellation(Base):
     """
-    Records a one-off cancellation of a ScheduleSlot on a specific date.
+    Records a one-off cancellation of a ScheduleSlot on a specific date,
+    optionally specifying a replacement/makeup date and time slot.
     Created by the teacher who owns the slot, or by the principal.
-    Parents are notified automatically when this record is created.
+    Parents and school administration are notified automatically.
     """
     __tablename__ = "session_cancellations"
 
@@ -55,6 +59,10 @@ class SessionCancellation(Base):
     slot_id: Mapped[str] = mapped_column(String(36), ForeignKey("schedule_slots.id", ondelete="CASCADE"), nullable=False, index=True)
     cancelled_date: Mapped[str] = mapped_column(String(10), nullable=False)  # "YYYY-MM-DD"
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    replacement_date: Mapped[str | None] = mapped_column(String(10), nullable=True, index=True)
+    replacement_start_time: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    replacement_end_time: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    replacement_room: Mapped[str | None] = mapped_column(String(100), nullable=True)
     cancelled_by: Mapped[str] = mapped_column(String(128), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
@@ -86,5 +94,3 @@ class ScheduleExam(Base):
     cls: Mapped["Class"] = relationship("Class")
     course: Mapped["Course"] = relationship("Course")
     created_by_user: Mapped["User"] = relationship("User")
-
-

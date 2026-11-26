@@ -21,6 +21,16 @@ export const commonTranslations: TranslationMap = {
     ar: 'إلغاء',
     en: 'Cancel',
   },
+  'common.confirm': {
+    fr: 'Confirmer',
+    ar: 'تأكيد',
+    en: 'Confirm',
+  },
+  'common.retry': {
+    fr: 'Réessayer',
+    ar: 'إعادة المحاولة',
+    en: 'Retry',
+  },
   'password.changeTitle': {
     fr: 'Changer le mot de passe',
     ar: 'تغيير كلمة المرور',
@@ -100,6 +110,11 @@ export const commonTranslations: TranslationMap = {
     fr: 'Journal d\'activité',
     ar: 'سجل النشاط',
     en: 'Activity log',
+  },
+  'nav.schedule': {
+    fr: 'Emploi du temps',
+    ar: 'جدول الحصص',
+    en: 'Timetable',
   },
   'devices.title': {
     fr: 'Mes appareils',

@@ -33,7 +33,7 @@ import type {
   Toast,
 } from '../components/teacher/types';
 import { api } from '../lib/api';
-import { formatClock } from '../lib/formatters';
+import { formatClock, todayInAlgiers } from '../lib/formatters';
 import { useLocale } from '../lib/i18n';
 
 let toastId = 0;
@@ -67,16 +67,19 @@ export default function TeacherDashboard() {
   });
 
   const scheduleQuery = useQuery<ScheduleSlot[]>({
-    queryKey: ['teacher', 'schedule', classes.map((schoolClass) => schoolClass.id).join('|')],
-    enabled: classes.length > 0,
+    queryKey: ['teacher', 'my-schedule'],
     queryFn: async () => {
-      const responses = await Promise.all(
-        classes.map(async (schoolClass) => {
-          const response = await api.get(`/schedule/class/${schoolClass.id}`);
-          return response.data as ScheduleSlot[];
-        }),
-      );
-      return responses.flat();
+      const response = await api.get('/schedule/my');
+      return response.data as ScheduleSlot[];
+    },
+  });
+
+  const classScheduleQuery = useQuery<ScheduleSlot[]>({
+    queryKey: ['teacher', 'class-schedule', selectedClass?.id],
+    enabled: Boolean(selectedClass?.id) && activeTab === 'schedule',
+    queryFn: async () => {
+      const response = await api.get(`/schedule/class/${selectedClass?.id}`);
+      return response.data as ScheduleSlot[];
     },
   });
 
@@ -140,7 +143,8 @@ export default function TeacherDashboard() {
   const grades = useMemo(() => gradesQuery.data ?? [], [gradesQuery.data]);
   const homework = useMemo(() => homeworkQuery.data ?? [], [homeworkQuery.data]);
   const exams = useMemo(() => examsQuery.data ?? [], [examsQuery.data]);
-  const schedule = scheduleQuery.data ?? [];
+  const schedule = useMemo(() => scheduleQuery.data ?? [], [scheduleQuery.data]);
+  const classSchedule = useMemo(() => classScheduleQuery.data ?? [], [classScheduleQuery.data]);
 
   const pendingGradesCount = grades.filter((grade) => !grade.is_approved).length;
   const upcomingHomeworkCount = homework.filter((item) => {
@@ -148,12 +152,31 @@ export default function TeacherDashboard() {
     return Number.isNaN(dueDate.getTime()) || dueDate >= new Date(new Date().toDateString());
   }).length;
   const today = new Date();
-  const todayIso = today.toISOString().slice(0, 10);
+  const todayIso = todayInAlgiers();
   const todayDayIndex = (today.getDay() + 6) % 7;
-  const todaySchedule = schedule
-    .filter((slot) => slot.day_of_week === todayDayIndex)
-    .slice()
-    .sort((a, b) => a.start_time.localeCompare(b.start_time));
+  const todaySchedule = useMemo(() => {
+    const activeToday = schedule
+      .filter(
+        (slot) =>
+          slot.day_of_week === todayDayIndex &&
+          !(slot.cancellations ?? []).some((c) => c.cancelled_date === todayIso),
+      )
+      .map((slot) => ({
+        course_name: slot.course_name,
+        start_time: slot.start_time,
+      }));
+    for (const slot of schedule) {
+      for (const c of slot.cancellations ?? []) {
+        if (c.replacement_date === todayIso) {
+          activeToday.push({
+            course_name: slot.course_name,
+            start_time: c.replacement_start_time || slot.start_time,
+          });
+        }
+      }
+    }
+    return activeToday.sort((a, b) => a.start_time.localeCompare(b.start_time));
+  }, [schedule, todayDayIndex, todayIso]);
   const upcomingExamsCount = exams.filter((item) => item.exam_date >= todayIso).length;
 
   const addToast = useCallback((message: string, type: Toast['type']) => {
@@ -178,7 +201,7 @@ export default function TeacherDashboard() {
   const loadError =
     classesQuery.error ||
     studentsQuery.error ||
-    (activeTab === 'schedule' ? scheduleQuery.error || classCoursesQuery.error || examsQuery.error : null) ||
+    (activeTab === 'schedule' ? scheduleQuery.error || classScheduleQuery.error || classCoursesQuery.error || examsQuery.error : null) ||
     (activeTab === 'grades' ? classCoursesQuery.error || gradesQuery.error : null) ||
     (activeTab === 'homework' ? classCoursesQuery.error || homeworkQuery.error : null);
 
@@ -385,11 +408,15 @@ export default function TeacherDashboard() {
             classes={classes}
             selectedClass={selectedClass}
             classCourses={classCourses}
-            schedule={schedule}
+            myId={myId}
+            mySchedule={schedule}
+            classSchedule={classSchedule}
+            isLoadingSchedule={scheduleQuery.isLoading || classScheduleQuery.isLoading}
             exams={exams}
             isLoadingExams={examsQuery.isLoading}
             upcomingExamsCount={upcomingExamsCount}
             onSelectClass={selectClass}
+            addToast={addToast}
           />
         )}
 

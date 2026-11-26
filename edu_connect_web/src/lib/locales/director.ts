@@ -16,6 +16,11 @@ export const directorTranslations: TranslationMap = {
     ar: 'السجل',
     en: 'Log',
   },
+  'director.tab.schedule': {
+    fr: 'Planning',
+    ar: 'الجدول',
+    en: 'Timetable',
+  },
   'director.signOut': {
     fr: 'Déconnecter',
     ar: 'تسجيل الخروج',

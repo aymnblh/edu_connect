@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Suspense, lazy, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -15,22 +15,12 @@ import {
   Utensils,
   Wallet,
 } from 'lucide-react';
-import AnnouncementsPanel from '../components/AnnouncementsPanel';
-import AuditLogPanel from '../components/AuditLogPanel';
-import CanteenAdminPanel from '../components/CanteenAdminPanel';
-import DirectMessagingPanel from '../components/DirectMessagingPanel';
 import DirectorInsightsPanel from '../components/DirectorInsightsPanel';
 import { StudentFileModal, TeacherHistoryModal } from '../components/DirectorRecordsPanels';
-import FeesPanel from '../components/FeesPanel';
-import MonthlyReportPanel from '../components/MonthlyReportPanel';
 import ReferralCard from '../components/ReferralCard';
-import ReportCardsAdminPanel from '../components/ReportCardsAdminPanel';
 import SetupChecklist, { ParentCodesSheet } from '../components/SetupChecklist';
-import TransportAdminPanel from '../components/TransportAdminPanel';
-import DirectorClassesTab from '../components/director/DirectorClassesTab';
+import { useConfirm } from '../components/confirmContextValue';
 import DirectorOverviewTab from '../components/director/DirectorOverviewTab';
-import DirectorStudentsTab from '../components/director/DirectorStudentsTab';
-import DirectorTeamTab from '../components/director/DirectorTeamTab';
 import type {
   DirectorTab,
   SchoolClass,
@@ -39,11 +29,25 @@ import type {
   Toast,
   ToastType,
 } from '../components/director/types';
+import { useWorkspace } from '../contexts/useWorkspace';
 import { api } from '../lib/api';
 import { useSchoolBranding } from '../lib/branding';
 import { copyTextToClipboard, getApiErrorMessage } from '../lib/formatters';
 import { useLocale } from '../lib/i18n';
 import { readWorkspaceSessionItem } from '../lib/workspace';
+
+const AnnouncementsPanel = lazy(() => import('../components/AnnouncementsPanel'));
+const AuditLogPanel = lazy(() => import('../components/AuditLogPanel'));
+const CanteenAdminPanel = lazy(() => import('../components/CanteenAdminPanel'));
+const DirectMessagingPanel = lazy(() => import('../components/DirectMessagingPanel'));
+const FeesPanel = lazy(() => import('../components/FeesPanel'));
+const MonthlyReportPanel = lazy(() => import('../components/MonthlyReportPanel'));
+const ReportCardsAdminPanel = lazy(() => import('../components/ReportCardsAdminPanel'));
+const TransportAdminPanel = lazy(() => import('../components/TransportAdminPanel'));
+const DirectorClassesTab = lazy(() => import('../components/director/DirectorClassesTab'));
+const DirectorSchedulePanel = lazy(() => import('../components/schedule/DirectorSchedulePanel'));
+const DirectorStudentsTab = lazy(() => import('../components/director/DirectorStudentsTab'));
+const DirectorTeamTab = lazy(() => import('../components/director/DirectorTeamTab'));
 
 let toastId = 0;
 
@@ -57,6 +61,7 @@ const directorTabs: Array<{
   { id: 'monthly', labelKey: 'director.tab.monthly', route: '/director/monthly-report', icon: CalendarRange },
   { id: 'students', labelKey: 'director.tab.students', route: '/director/students', icon: Users },
   { id: 'classes', labelKey: 'director.tab.classes', route: '/director/classes', icon: BookOpen },
+  { id: 'schedule', labelKey: 'director.tab.schedule', route: '/director/schedule', icon: CalendarRange },
   { id: 'fees', labelKey: 'director.tab.fees', route: '/director/fees', icon: Wallet },
   { id: 'canteen', labelKey: 'nav.canteen', route: '/director/canteen', icon: Utensils },
   { id: 'transport', labelKey: 'nav.transport', route: '/director/transport', icon: Bus },
@@ -103,6 +108,7 @@ function tabFromPath(pathname: string): DirectorTab {
   if (pathname.includes('/director/transport')) return 'transport';
   if (pathname.includes('/director/students')) return 'students';
   if (pathname.includes('/director/classes')) return 'classes';
+  if (pathname.includes('/director/schedule')) return 'schedule';
   if (pathname.includes('/director/team')) return 'team';
   if (pathname.includes('/director/report-cards')) return 'reports';
   if (pathname.includes('/director/announcements')) return 'announcements';
@@ -113,11 +119,13 @@ function tabFromPath(pathname: string): DirectorTab {
 
 export default function DirectorDashboard() {
   const { t } = useLocale();
+  const { confirm } = useConfirm();
+  const { activeRole } = useWorkspace();
   const navigate = useNavigate();
   const location = useLocation();
   const activeTab = tabFromPath(location.pathname);
   const schoolId = useMemo(() => readCurrentSchoolId(), []);
-  const currentUserRole = useMemo(() => readCurrentUserRole(), []);
+  const currentUserRole = activeRole ?? readCurrentUserRole();
   const schoolBranding = useSchoolBranding().data;
 
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -155,7 +163,7 @@ export default function DirectorDashboard() {
 
   const classesQuery = useQuery<SchoolClass[]>({
     queryKey: ['director-classes'],
-    enabled: activeTab === 'classes' || activeTab === 'announcements' || activeTab === 'reports' || activeTab === 'messages',
+    enabled: activeTab === 'classes' || activeTab === 'schedule' || activeTab === 'announcements' || activeTab === 'reports' || activeTab === 'messages',
     queryFn: async () => {
       const res = await api.get('/classes/');
       return res.data;
@@ -178,7 +186,9 @@ export default function DirectorDashboard() {
   });
 
   const signOutUser = (userId: string, name: string) => {
-    if (window.confirm(t('director.signOutConfirm', { name }))) signOutMutation.mutate(userId);
+    void confirm({ message: t('director.signOutConfirm', { name }), danger: true }).then((ok) => {
+      if (ok) signOutMutation.mutate(userId);
+    });
   };
 
   const students = studentsQuery.data ?? emptyStudents;
@@ -239,76 +249,81 @@ export default function DirectorDashboard() {
           })}
       </nav>
 
-      {activeTab === 'overview' && <SetupChecklist />}
-      {activeTab === 'overview' && <DirectorOverviewTab addToast={addToast} />}
-      {activeTab === 'monthly' && <MonthlyReportPanel />}
-      {activeTab === 'fees' && <FeesPanel canChangeSettings={currentUserRole === 'principal'} />}
-      {activeTab === 'canteen' && <CanteenAdminPanel canManageAdmin canEditSettings={currentUserRole === 'principal'} />}
-      {activeTab === 'transport' && <TransportAdminPanel />}
-      {activeTab === 'overview' && <DirectorInsightsPanel />}
-      {activeTab === 'overview' && <ReferralCard />}
-      {activeTab === 'students' && (
-        <DirectorStudentsTab
-          students={students}
-          activeStudents={activeStudents}
-          isLoadingStudents={studentsQuery.isLoading}
-          addToast={addToast}
-          copyText={copyText}
-          signOutUser={signOutUser}
-          isSigningOut={signOutMutation.isPending}
-          onOpenCodesSheet={() => setCodesSheetOpen(true)}
-          onOpenStudentFile={setFileStudentId}
-        />
-      )}
-      {activeTab === 'classes' && (
-        <DirectorClassesTab
-          schoolId={schoolId}
-          classes={classes}
-          isLoadingClasses={classesQuery.isLoading}
-          activeStudents={activeStudents}
-          canManageAcademicYears={currentUserRole === 'principal'}
-          addToast={addToast}
-        />
-      )}
-      {activeTab === 'team' && (
-        <DirectorTeamTab
-          currentUserRole={currentUserRole}
-          staffMembers={staffMembers}
-          isLoadingStaff={staffQuery.isLoading}
-          addToast={addToast}
-          copyText={copyText}
-          signOutUser={signOutUser}
-          isSigningOut={signOutMutation.isPending}
-          onOpenTeacherHistory={setHistoryTeacherId}
-        />
-      )}
-      {activeTab === 'reports' && (
-        <ReportCardsAdminPanel
-          classes={classes.map((schoolClass) => ({ id: schoolClass.id, name: schoolClass.name }))}
-        />
-      )}
-      {codesSheetOpen && <ParentCodesSheet onClose={() => setCodesSheetOpen(false)} />}
-      {fileStudentId && <StudentFileModal studentId={fileStudentId} onClose={() => setFileStudentId(null)} />}
-      {historyTeacherId && <TeacherHistoryModal teacherId={historyTeacherId} onClose={() => setHistoryTeacherId(null)} />}
-      {activeTab === 'journal' && (
-        <AuditLogPanel people={staffMembers.map((member) => ({ id: member.id, full_name: member.full_name }))} />
-      )}
-      {activeTab === 'announcements' && (
-        <AnnouncementsPanel
-          scopeKey="director"
-          canCreate
-          allowWholeSchool
-          classes={classes.map((schoolClass) => ({ id: schoolClass.id, name: schoolClass.name }))}
-        />
-      )}
-      {activeTab === 'messages' && (
-        <section className="glass-card dashboard-card-pad">
-          <DirectMessagingPanel
-            scopeKey="director"
+      <Suspense fallback={<p className="dashboard-section-copy">{t('common.loading')}</p>}>
+        {activeTab === 'overview' && <SetupChecklist />}
+        {activeTab === 'overview' && <DirectorOverviewTab addToast={addToast} />}
+        {activeTab === 'monthly' && <MonthlyReportPanel />}
+        {activeTab === 'fees' && <FeesPanel canChangeSettings={currentUserRole === 'principal'} />}
+        {activeTab === 'canteen' && <CanteenAdminPanel canManageAdmin canEditSettings={currentUserRole === 'principal'} />}
+        {activeTab === 'transport' && <TransportAdminPanel />}
+        {activeTab === 'overview' && <DirectorInsightsPanel />}
+        {activeTab === 'overview' && <ReferralCard />}
+        {activeTab === 'students' && (
+          <DirectorStudentsTab
+            students={students}
+            activeStudents={activeStudents}
+            isLoadingStudents={studentsQuery.isLoading}
+            addToast={addToast}
+            copyText={copyText}
+            signOutUser={signOutUser}
+            isSigningOut={signOutMutation.isPending}
+            onOpenCodesSheet={() => setCodesSheetOpen(true)}
+            onOpenStudentFile={setFileStudentId}
+          />
+        )}
+        {activeTab === 'classes' && (
+          <DirectorClassesTab
+            schoolId={schoolId}
+            classes={classes}
+            isLoadingClasses={classesQuery.isLoading}
+            activeStudents={activeStudents}
+            canManageAcademicYears={currentUserRole === 'principal'}
+            addToast={addToast}
+          />
+        )}
+        {activeTab === 'schedule' && (
+          <DirectorSchedulePanel classes={classes} addToast={addToast} />
+        )}
+        {activeTab === 'team' && (
+          <DirectorTeamTab
+            currentUserRole={currentUserRole}
+            staffMembers={staffMembers}
+            isLoadingStaff={staffQuery.isLoading}
+            addToast={addToast}
+            copyText={copyText}
+            signOutUser={signOutUser}
+            isSigningOut={signOutMutation.isPending}
+            onOpenTeacherHistory={setHistoryTeacherId}
+          />
+        )}
+        {activeTab === 'reports' && (
+          <ReportCardsAdminPanel
             classes={classes.map((schoolClass) => ({ id: schoolClass.id, name: schoolClass.name }))}
           />
-        </section>
-      )}
+        )}
+        {codesSheetOpen && <ParentCodesSheet onClose={() => setCodesSheetOpen(false)} />}
+        {fileStudentId && <StudentFileModal studentId={fileStudentId} onClose={() => setFileStudentId(null)} />}
+        {historyTeacherId && <TeacherHistoryModal teacherId={historyTeacherId} onClose={() => setHistoryTeacherId(null)} />}
+        {activeTab === 'journal' && (
+          <AuditLogPanel people={staffMembers.map((member) => ({ id: member.id, full_name: member.full_name }))} />
+        )}
+        {activeTab === 'announcements' && (
+          <AnnouncementsPanel
+            scopeKey="director"
+            canCreate
+            allowWholeSchool
+            classes={classes.map((schoolClass) => ({ id: schoolClass.id, name: schoolClass.name }))}
+          />
+        )}
+        {activeTab === 'messages' && (
+          <section className="glass-card dashboard-card-pad">
+            <DirectMessagingPanel
+              scopeKey="director"
+              classes={classes.map((schoolClass) => ({ id: schoolClass.id, name: schoolClass.name }))}
+            />
+          </section>
+        )}
+      </Suspense>
     </div>
   );
 }

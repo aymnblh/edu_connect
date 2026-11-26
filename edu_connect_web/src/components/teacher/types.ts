@@ -1,3 +1,5 @@
+export type { ScheduleSlot, SemesterSummary, SessionCancellation } from '../schedule/types';
+
 export interface Student {
   id: string;
   full_name: string;
@@ -49,18 +51,6 @@ export interface Homework {
   due_date: string;
   created_by?: string | null;
   created_at: string;
-}
-
-export interface ScheduleSlot {
-  id: string;
-  class_id: string;
-  course_name: string;
-  teacher_name?: string | null;
-  day_of_week: number;
-  day_name: string;
-  start_time: string;
-  end_time: string;
-  room?: string | null;
 }
 
 export interface ScheduleExam {
