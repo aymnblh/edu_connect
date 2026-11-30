@@ -4,6 +4,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import { Download, Loader2, Trash2 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { type Locale, useLocale } from '../../lib/i18n';
+import { useConfirm } from '../confirmContextValue';
 import type { AddToastFn, School } from './types';
 
 interface AuditEvent {
@@ -45,6 +46,7 @@ export default function SuperAdminAuditTab({
   addToast: AddToastFn;
 }) {
   const { t, locale } = useLocale();
+  const { confirm } = useConfirm();
   const queryClient = useQueryClient();
   const [filters, setFilters] = useState({
     schoolId: '',
@@ -154,9 +156,9 @@ export default function SuperAdminAuditTab({
             type="button"
             className="btn btn-danger btn-compact"
             onClick={() => {
-              if (window.confirm(t('superadmin.audit.confirmPurge'))) {
-                purgeMutation.mutate();
-              }
+              void confirm({ message: t('superadmin.audit.confirmPurge'), danger: true }).then((ok) => {
+                if (ok) purgeMutation.mutate();
+              });
             }}
             disabled={purgeMutation.isPending}
           >

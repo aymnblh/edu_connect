@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../../../core/services/api_service.dart';
 import '../../../../core/services/app_secure_storage.dart';
@@ -18,7 +17,6 @@ class AuthRepository {
   /// True when the last [refreshToken] failure was a network/connection error
   /// (as opposed to a server-side 401 rejection).
   bool lastFailWasNetwork = false;
-  bool _signedOut = false;
 
   AuthRepository();
 
@@ -27,7 +25,6 @@ class AuthRepository {
     required String email,
     required String password,
   }) async {
-    _signedOut = false;
     _api.markSignedIn();
     final response = await _api.post('/auth/login', data: {
       'email': email,
@@ -50,7 +47,6 @@ class AuthRepository {
   /// Opens a read-only session on the demo school as [role]
   /// ('teacher' or 'parent'), without an account.
   Future<UserModel> demoLogin(String role) async {
-    _signedOut = false;
     _api.markSignedIn();
     final response = await _api.post('/auth/demo-login', data: {'role': role});
     final data = response as Map<String, dynamic>;
@@ -64,7 +60,6 @@ class AuthRepository {
     required String name,
     required String role,
   }) async {
-    _signedOut = false;
     _api.markSignedIn();
     final response = await _api.post('/auth/register', data: {
       'email': email,
@@ -137,7 +132,6 @@ class AuthRepository {
     String? studentId,
     String? pin,
   }) async {
-    _signedOut = false;
     _api.markSignedIn();
     final response = await _api.post('/auth/register-parent-code', data: {
       'full_name': fullName,
@@ -158,7 +152,6 @@ class AuthRepository {
     required String password,
     required bool termsAccepted,
   }) async {
-    _signedOut = false;
     _api.markSignedIn();
     final response = await _api.post('/auth/complete-teacher-code', data: {
       'invite_code': inviteCode,
@@ -232,39 +225,37 @@ class AuthRepository {
 
   Future<String?> getAccessToken() => _storage.read(key: _accessTokenKey);
 
-  /// Sign out — always clears local storage; attempts backend logout in background.
+  /// Sign out — revokes server token while still authenticated, then clears local auth keys.
   Future<void> signOut() async {
-    _signedOut = true;
     _api.markSignedOut();
     final refresh = await _storage.read(key: _refreshTokenKey);
     // This phone must stop receiving the account's alerts (needs the session, so first).
     try {
       await PushService.instance.stop().timeout(const Duration(seconds: 4));
     } catch (_) {}
-    NtfyService.instance.dispose();
-    // Clear local storage immediately so the app doesn't block
-    await _clearTokensLocally();
-    if (refresh != null) {
-      // Fire-and-forget: don't await so the UI is never blocked
-      _api.post('/auth/logout',
-          data: {'refresh_token': refresh}).catchError((_) {});
+    if (refresh != null && refresh.isNotEmpty) {
+      try {
+        await _api
+            .post('/auth/logout', data: {'refresh_token': refresh})
+            .timeout(const Duration(seconds: 4));
+      } catch (_) {}
     }
+    NtfyService.instance.dispose();
+    await _clearTokensLocally();
   }
 
-  /// Clears all locally stored auth tokens and user cache without touching the network.
+  /// Clears only auth session keys, preserving device installation ID and settings.
   Future<void> _clearTokensLocally() async {
     await _storage.delete(key: _accessTokenKey);
     await _storage.delete(key: _refreshTokenKey);
     await _storage.delete(key: _userKey);
-    await _storage.deleteAll();
 
     // Older builds used default storage options in a few services. Clear those
-    // too so a stale cached profile cannot resurrect a session after logout.
+    // specific auth keys too so a stale cached profile cannot resurrect a session.
     const legacyStorage = FlutterSecureStorage();
     await legacyStorage.delete(key: _accessTokenKey);
     await legacyStorage.delete(key: _refreshTokenKey);
     await legacyStorage.delete(key: _userKey);
-    await legacyStorage.deleteAll();
   }
 
   Future<UserModel?> getCachedUser() async {

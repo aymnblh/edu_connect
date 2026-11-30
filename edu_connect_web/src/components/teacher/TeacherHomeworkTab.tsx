@@ -4,6 +4,7 @@ import { ClipboardList, Loader2, Pencil, Trash2 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { formatShortDate, getApiErrorMessage } from '../../lib/formatters';
 import { useLocale } from '../../lib/i18n';
+import { useConfirm } from '../confirmContextValue';
 import { TeacherClassSelector, TeacherSaveFeedback } from './TeacherShared';
 import {
   defaultDueDate,
@@ -40,6 +41,7 @@ export default function TeacherHomeworkTab({
   addToast,
 }: TeacherHomeworkTabProps) {
   const { t, locale } = useLocale();
+  const { confirm } = useConfirm();
   const queryClient = useQueryClient();
   const [homeworkForm, setHomeworkForm] = useState({
     kind: 'homework' as HomeworkKind,
@@ -351,9 +353,9 @@ export default function TeacherHomeworkTab({
                           className="btn btn-danger btn-compact"
                           disabled={deleteHomeworkMutation.isPending}
                           onClick={() => {
-                            if (window.confirm(t('teacher.confirmDelete'))) {
-                              deleteHomeworkMutation.mutate(item.id);
-                            }
+                            void confirm({ message: t('teacher.confirmDelete'), danger: true }).then((ok) => {
+                              if (ok) deleteHomeworkMutation.mutate(item.id);
+                            });
                           }}
                         >
                           <Trash2 size={14} /> {t('common.delete')}

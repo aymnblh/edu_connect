@@ -587,3 +587,26 @@ def test_report_card_verification_lookup_reveals_only_the_card_with_that_code(ad
         with admin_engine.begin() as conn:
             conn.execute(text("DELETE FROM report_cards WHERE id IN (:a, :b)"), cards)
             conn.execute(text("DELETE FROM semesters WHERE id IN (:a, :b)"), semesters)
+
+
+def test_every_tenant_isolation_policy_allows_system_admin(admin_engine):
+    with admin_engine.begin() as conn:
+        rows = conn.execute(
+            text(
+                """
+                SELECT tablename, policyname, COALESCE(qual, '') AS qual, COALESCE(with_check, '') AS with_check
+                FROM pg_policies
+                WHERE schemaname = 'public'
+                  AND policyname LIKE 'tenant_isolation_%'
+                ORDER BY tablename
+                """
+            )
+        ).mappings().all()
+
+    assert rows, "Expected tenant_isolation_* RLS policies in public schema."
+    missing = [
+        row["tablename"]
+        for row in rows
+        if "app.is_system_admin" not in row["qual"] or "app.is_system_admin" not in row["with_check"]
+    ]
+    assert missing == [], f"Tenant isolation policies missing app.is_system_admin: {missing}"

@@ -32,5 +32,13 @@ env/
 *.log
 analyze_out.txt
 
+tests/
+docs/
+*.md
+.coverage
+htmlcov/
+*.db
+*.sqlite*
+
 .git/
 .gitignore

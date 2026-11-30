@@ -61,8 +61,18 @@ class ConnectionManager:
     async def startup(self):
         """Initialize Redis pools and start background tasks."""
         try:
-            self._pub = redis.from_url(settings.redis_url, decode_responses=True)
-            self._sub = redis.from_url(settings.redis_url, decode_responses=True)
+            self._pub = redis.from_url(
+                settings.redis_url,
+                decode_responses=True,
+                socket_connect_timeout=2.0,
+                socket_timeout=2.0,
+            )
+            self._sub = redis.from_url(
+                settings.redis_url,
+                decode_responses=True,
+                socket_connect_timeout=2.0,
+                socket_timeout=2.0,
+            )
             # Verify connectivity eagerly
             await self._pub.ping()
             self._redis_ok = True
@@ -171,32 +181,41 @@ class ConnectionManager:
             except Exception as e:
                 logger.warning(f"WebSocket Manager: heartbeat error — {e}")
 
+    async def _send_with_timeout(self, ws: WebSocket, payload: dict) -> bool:
+        try:
+            await asyncio.wait_for(ws.send_json(payload), timeout=5.0)
+            return True
+        except Exception:
+            return False
+
     async def _ping_all(self):
         """Send a JSON ping to all connected clients; remove those that fail."""
         ping_frame = {"type": "ping"}
         rooms_snapshot = dict(self.rooms)
         for room_key, sockets in rooms_snapshot.items():
-            dead = []
-            for ws in list(sockets):
-                try:
-                    await ws.send_json(ping_frame)
-                except Exception:
-                    dead.append(ws)
-            for ws in dead:
-                self.disconnect(ws, room_key)
+            socket_list = list(sockets)
+            if not socket_list:
+                continue
+            results = await asyncio.gather(
+                *(self._send_with_timeout(ws, ping_frame) for ws in socket_list)
+            )
+            for ws, ok in zip(socket_list, results):
+                if not ok:
+                    self.disconnect(ws, room_key)
 
     # ── Local delivery ───────────────────────────────────────────────────────
 
     async def _send_to_local_room(self, room_key: str, message: dict):
         """Deliver a message to all WebSockets in this process connected to room_key."""
-        dead = []
-        for ws in list(self.rooms.get(room_key, [])):
-            try:
-                await ws.send_json(message)
-            except Exception:
-                dead.append(ws)
-        for ws in dead:
-            self.disconnect(ws, room_key)
+        socket_list = list(self.rooms.get(room_key, []))
+        if not socket_list:
+            return
+        results = await asyncio.gather(
+            *(self._send_with_timeout(ws, message) for ws in socket_list)
+        )
+        for ws, ok in zip(socket_list, results):
+            if not ok:
+                self.disconnect(ws, room_key)
 
     # ── Public API (unchanged interface) ─────────────────────────────────────
 

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSo
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from app.db.database import get_db
+from app.db.database import get_db, ws_db_session
 from app.models import Class, ClassMember, ClassTeacher, ClassTemporaryAccess, Message, StudentParent, User, UserRole
 from app.schemas import MessageOut
 from app.core.access import assert_class_read_access, assert_school_is_active
@@ -54,17 +54,6 @@ async def _assert_can_access_class_chat(
     if current_user.role == UserRole.teacher:
         await assert_class_read_access(class_id, current_user, db)
         return cls
-
-    if current_user.role == UserRole.teacher:
-        teacher_res = await db.execute(
-            select(ClassTeacher.teacher_id).where(
-                ClassTeacher.class_id == class_id,
-                ClassTeacher.teacher_id == current_user.id,
-            )
-        )
-        if teacher_res.scalar_one_or_none():
-            return cls
-        raise HTTPException(status_code=403, detail="Vous n'enseignez pas dans cette classe.")
 
     if current_user.role == UserRole.parent:
         parent_res = await db.execute(
@@ -209,7 +198,7 @@ def _can_view_message(message: Message, current_user: User) -> bool:
     return current_user.role in _STAFF_ROLES or current_user.role == UserRole.system_admin
 
 
-async def _user_from_ws(websocket: WebSocket, db: AsyncSession) -> User | None:
+async def _ws_auth_payload(websocket: WebSocket) -> tuple[str, dict] | None:
     try:
         auth_frame = await asyncio.wait_for(
             websocket.receive_json(),
@@ -224,15 +213,15 @@ async def _user_from_ws(websocket: WebSocket, db: AsyncSession) -> User | None:
         uid = payload.get("sub")
     except Exception:
         return None
+    if not uid or not role_may_call(payload.get("role"), websocket.url.path):
+        return None
+    return token, payload
+
+
+async def _load_ws_sender(payload: dict, db: AsyncSession) -> User | None:
+    uid = payload.get("sub")
     if not uid:
         return None
-    if not role_may_call(payload.get("role"), websocket.url.path):
-        return None
-    await set_request_rls_context(
-        db,
-        school_id=payload.get("school_id"),
-        is_system_admin=payload.get("role") == "system_admin",
-    )
     stmt = select(User).options(selectinload(User.school)).where(User.id == uid)
     if payload.get("role") != "system_admin":
         stmt = stmt.where(User.school_id == payload.get("school_id"))
@@ -249,17 +238,36 @@ async def _user_from_ws(websocket: WebSocket, db: AsyncSession) -> User | None:
     return user
 
 
+async def _user_from_ws(websocket: WebSocket, db: AsyncSession) -> User | None:
+    auth = await _ws_auth_payload(websocket)
+    if not auth:
+        return None
+    _, payload = auth
+    await set_request_rls_context(
+        db,
+        school_id=payload.get("school_id"),
+        is_system_admin=payload.get("role") == "system_admin",
+    )
+    return await _load_ws_sender(payload, db)
+
+
 @router.get("/messages", response_model=list[MessageOut])
 async def get_messages(
     class_id: str,
+    limit: int = 200,
+    offset: int = 0,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    safe_limit = max(1, min(limit, 500))
+    safe_offset = max(0, offset)
     cls = await _assert_can_access_class_chat(class_id, current_user, db)
     result = await db.execute(
         select(Message)
         .where(Message.school_id == cls.school_id, Message.class_id == class_id)
         .order_by(Message.created_at.asc())
+        .limit(safe_limit)
+        .offset(safe_offset)
     )
     messages = result.scalars().all()
     return [message for message in messages if _can_view_message(message, current_user)]
@@ -346,7 +354,6 @@ async def report_class_message(
 async def ws_chat(
     class_id: str,
     websocket: WebSocket,
-    db: AsyncSession = Depends(get_db),
 ):
     """
     WebSocket endpoint for real-time class chat.
@@ -358,30 +365,40 @@ async def ws_chat(
       {"id": "...", "sender_id": "...", "sender_name": "...", "content": "...", ...}
     """
     await websocket.accept()
-    sender = await _user_from_ws(websocket, db)
-    if not sender:
+    auth = await _ws_auth_payload(websocket)
+    if not auth:
         await websocket.close(code=1008)
         return
+    token, initial_payload = auth
 
-    try:
-        cls = await _assert_can_access_class_chat(class_id, sender, db)
-    except HTTPException:
-        await websocket.close(code=1008)
-        return
+    async with ws_db_session(
+        school_id=initial_payload.get("school_id"),
+        is_system_admin=initial_payload.get("role") == "system_admin",
+    ) as db:
+        sender = await _load_ws_sender(initial_payload, db)
+        if not sender:
+            await websocket.close(code=1008)
+            return
+        try:
+            await _assert_can_access_class_chat(class_id, sender, db)
+        except HTTPException:
+            await websocket.close(code=1008)
+            return
+        sender_id = sender.id
 
-    room_key = manager.class_user_room(class_id, sender.id)
+    room_key = manager.class_user_room(class_id, sender_id)
     await manager.connect(websocket, room_key)
     try:
         while True:
             data = await websocket.receive_json()
-            if is_read_only_demo_user(sender):
-                await websocket.send_json({"error": DEMO_READ_ONLY_MESSAGE})
+            if not isinstance(data, dict):
                 continue
 
-            is_announcement = bool(data.get("is_announcement", False))
-            if is_announcement and sender.role not in _STAFF_ROLES:
-                await websocket.send_json({"error": "Only teachers can send announcements"})
-                continue
+            try:
+                payload_claims = decode_token(token)
+            except Exception:
+                await websocket.close(code=1008)
+                return
 
             content = str(data.get("content", "")).strip()
             if not content:
@@ -390,66 +407,86 @@ async def ws_chat(
                 await websocket.send_json({"error": "Message trop long."})
                 continue
 
-            requested_ids = _requested_recipient_ids(data.get("recipient_ids"))
-            if not is_announcement and not requested_ids:
-                await websocket.send_json({"error": "Choisissez au moins un destinataire."})
-                continue
+            async with ws_db_session(
+                school_id=payload_claims.get("school_id"),
+                is_system_admin=payload_claims.get("role") == "system_admin",
+            ) as db:
+                sender = await _load_ws_sender(payload_claims, db)
+                if not sender:
+                    await websocket.close(code=1008)
+                    return
+                if is_read_only_demo_user(sender):
+                    await websocket.send_json({"error": DEMO_READ_ONLY_MESSAGE})
+                    continue
 
-            try:
-                await check_rate_limit(f"class_chat:{sender.id}:{class_id}", limit=60, window_seconds=60)
-                recipient_ids = await _resolve_class_message_recipients(
-                    class_id=class_id,
-                    school_id=cls.school_id,
-                    sender=sender,
-                    is_announcement=is_announcement,
-                    requested_ids=requested_ids,
-                    db=db,
-                )
-            except HTTPException as exc:
-                await websocket.send_json({"error": exc.detail})
-                continue
+                is_announcement = bool(data.get("is_announcement", False))
+                if is_announcement and sender.role not in _STAFF_ROLES:
+                    await websocket.send_json({"error": "Only teachers can send announcements"})
+                    continue
 
-            msg = Message(
-                school_id=cls.school_id,
-                class_id=class_id,
-                sender_id=sender.id,
-                sender_name=sender.full_name,
-                content=content,
-                is_announcement=is_announcement,
-                recipient_ids=recipient_ids,
-            )
-            db.add(msg)
-            
-            # If announcement, notify the resolved audience (except sender).
-            if is_announcement:
-                from app.utils.notifications import create_notification
-                for mid in recipient_ids:
-                    if mid == sender.id:
-                        continue
-                    await create_notification(
-                        db,
-                        user_id=mid,
-                        title=f"Arrivée de l'annonce",
-                        content=f"Une nouvelle annonce a été publiée par {sender.full_name}.",
-                        type="INFO",
+                requested_ids = _requested_recipient_ids(data.get("recipient_ids"))
+                if not is_announcement and not requested_ids:
+                    await websocket.send_json({"error": "Choisissez au moins un destinataire."})
+                    continue
+
+                try:
+                    cls = await _assert_can_access_class_chat(class_id, sender, db)
+                    await check_rate_limit(f"class_chat:{sender.id}:{class_id}", limit=60, window_seconds=60)
+                    recipient_ids = await _resolve_class_message_recipients(
+                        class_id=class_id,
                         school_id=cls.school_id,
+                        sender=sender,
+                        is_announcement=is_announcement,
+                        requested_ids=requested_ids,
+                        db=db,
                     )
+                except HTTPException as exc:
+                    await websocket.send_json({"error": exc.detail})
+                    continue
 
-            await db.commit()
-            await db.refresh(msg)
+                msg = Message(
+                    school_id=cls.school_id,
+                    class_id=class_id,
+                    sender_id=sender.id,
+                    sender_name=sender.full_name,
+                    content=content,
+                    is_announcement=is_announcement,
+                    recipient_ids=recipient_ids,
+                )
+                db.add(msg)
 
-            payload = {
-                "id": msg.id,
-                "class_id": msg.class_id,
-                "sender_id": msg.sender_id,
-                "sender_name": msg.sender_name,
-                "content": msg.content,
-                "is_announcement": msg.is_announcement,
-                "recipient_ids": msg.recipient_ids,
-                "created_at": msg.created_at.isoformat(),
-            }
+                if is_announcement:
+                    from app.utils.notifications import create_notification
+                    for mid in recipient_ids:
+                        if mid == sender.id:
+                            continue
+                        await create_notification(
+                            db,
+                            user_id=mid,
+                            title="Arrivée de l'annonce",
+                            content=f"Une nouvelle annonce a été publiée par {sender.full_name}.",
+                            type="INFO",
+                            school_id=cls.school_id,
+                        )
+
+                await db.commit()
+                await db.refresh(msg)
+
+                ws_payload = {
+                    "id": msg.id,
+                    "class_id": msg.class_id,
+                    "sender_id": msg.sender_id,
+                    "sender_name": msg.sender_name,
+                    "content": msg.content,
+                    "is_announcement": msg.is_announcement,
+                    "recipient_ids": msg.recipient_ids,
+                    "created_at": msg.created_at.isoformat(),
+                }
+
             for recipient_id in recipient_ids:
-                await manager.broadcast(manager.class_user_room(class_id, recipient_id), payload)
+                await manager.broadcast(manager.class_user_room(class_id, recipient_id), ws_payload)
 
     except WebSocketDisconnect:
+        pass
+    finally:
         manager.disconnect(websocket, room_key)

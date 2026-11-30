@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/models/conversation_model.dart';
 import '../../data/repositories/dm_repository.dart';
 
@@ -48,6 +51,7 @@ class ConversationsNotifier extends StateNotifier<ConversationsState> {
     state = state.copyWith(isLoading: true, error: null);
     try {
       final convs = await _repo.getConversations();
+      if (!mounted) return;
       // Sort by latest message date descending
       convs.sort((a, b) {
         final aDate = a.lastMessage?.createdAt ?? a.createdAt;
@@ -56,7 +60,9 @@ class ConversationsNotifier extends StateNotifier<ConversationsState> {
       });
       state = state.copyWith(conversations: convs, isLoading: false);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: _dmErrorMessage(e));
+      if (mounted) {
+        state = state.copyWith(isLoading: false, error: _dmErrorMessage(e));
+      }
     }
   }
 
@@ -69,11 +75,14 @@ class ConversationsNotifier extends StateNotifier<ConversationsState> {
         recipientId: recipientId,
         initialMessage: initialMessage,
       );
+      if (!mounted) return conv;
       // Prepend the new conversation (or refresh)
       await load();
       return conv;
     } catch (e) {
-      state = state.copyWith(error: _dmErrorMessage(e));
+      if (mounted) {
+        state = state.copyWith(error: _dmErrorMessage(e));
+      }
       return null;
     }
   }
@@ -87,10 +96,13 @@ class ConversationsNotifier extends StateNotifier<ConversationsState> {
         recipientIds: recipientIds,
         initialMessage: initialMessage,
       );
+      if (!mounted) return convs;
       await load();
       return convs;
     } catch (e) {
-      state = state.copyWith(error: _dmErrorMessage(e));
+      if (mounted) {
+        state = state.copyWith(error: _dmErrorMessage(e));
+      }
       return const [];
     }
   }
@@ -106,10 +118,13 @@ class ConversationsNotifier extends StateNotifier<ConversationsState> {
         title: title,
         initialMessage: message,
       );
+      if (!mounted) return conv;
       await load();
       return conv;
     } catch (e) {
-      state = state.copyWith(error: _dmErrorMessage(e));
+      if (mounted) {
+        state = state.copyWith(error: _dmErrorMessage(e));
+      }
       return null;
     }
   }
@@ -117,11 +132,15 @@ class ConversationsNotifier extends StateNotifier<ConversationsState> {
 
 final conversationsProvider =
     StateNotifierProvider<ConversationsNotifier, ConversationsState>((ref) {
+  ref.watch(authNotifierProvider.select((s) => s.valueOrNull?.id));
   final repo = ref.watch(dmRepositoryProvider);
   return ConversationsNotifier(repo);
 });
 
-final dmContactsProvider = FutureProvider<List<MessagingContact>>((ref) {
+final dmContactsProvider = FutureProvider<List<MessagingContact>>((ref) async {
+  final userId =
+      ref.watch(authNotifierProvider.select((s) => s.valueOrNull?.id));
+  if (userId == null) return const [];
   return ref.watch(dmRepositoryProvider).getContacts();
 });
 
@@ -153,32 +172,39 @@ class DmThreadState {
 class DmThreadNotifier extends StateNotifier<DmThreadState> {
   final DmRepository _repo;
   final String _conversationId;
+  StreamSubscription<DirectMessageModel>? _sub;
 
   DmThreadNotifier(this._repo, this._conversationId)
       : super(const DmThreadState(isLoading: true)) {
     _init();
   }
 
-  void _init() async {
+  Future<void> _init() async {
     try {
       // 1. Load history
       final history = await _repo.getMessages(_conversationId);
+      if (!mounted) return;
       state = state.copyWith(messages: history, isLoading: false);
 
       // 2. Mark as read
       await _repo.markRead(_conversationId);
+      if (!mounted) return;
 
       // 3. Connect WebSocket
       await _repo.connect(_conversationId);
+      if (!mounted) return;
 
-      // 4. Listen for incoming messages
-      _repo.messageStream.listen((msg) {
+      // 4. Listen for incoming messages belonging to this conversation
+      _sub = _repo.messageStream.listen((msg) {
+        if (!mounted || msg.conversationId != _conversationId) return;
         if (!state.messages.any((m) => m.id == msg.id)) {
           state = state.copyWith(messages: [...state.messages, msg]);
         }
       });
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: _dmErrorMessage(e));
+      if (mounted) {
+        state = state.copyWith(isLoading: false, error: _dmErrorMessage(e));
+      }
     }
   }
 
@@ -193,17 +219,20 @@ class DmThreadNotifier extends StateNotifier<DmThreadState> {
           conversationId: _conversationId,
           content: content,
         );
-        if (!state.messages.any((m) => m.id == msg.id)) {
+        if (mounted && !state.messages.any((m) => m.id == msg.id)) {
           state = state.copyWith(messages: [...state.messages, msg]);
         }
       } catch (e) {
-        state = state.copyWith(error: "Erreur d'envoi: ${_dmErrorMessage(e)}");
+        if (mounted) {
+          state = state.copyWith(error: "Erreur d'envoi: ${_dmErrorMessage(e)}");
+        }
       }
     }
   }
 
   @override
   void dispose() {
+    unawaited(_sub?.cancel());
     _repo.disconnect();
     super.dispose();
   }
@@ -212,6 +241,7 @@ class DmThreadNotifier extends StateNotifier<DmThreadState> {
 final dmThreadProvider =
     StateNotifierProvider.family<DmThreadNotifier, DmThreadState, String>(
         (ref, conversationId) {
+  ref.watch(authNotifierProvider.select((s) => s.valueOrNull?.id));
   final repo = ref.watch(dmRepositoryProvider);
   return DmThreadNotifier(repo, conversationId);
 });

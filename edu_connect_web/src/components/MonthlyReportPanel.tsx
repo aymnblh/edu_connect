@@ -63,7 +63,7 @@ function monthLabel(month: string, locale: Locale) {
 function Delta({ current, previous, unit = '', previousLabel }: {
   current: number | null; previous: number | null; unit?: string; previousLabel: string;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   if (current === null || previous === null) return <span className="monthly-delta">{t('monthly.noComparison')}</span>;
   const diff = Math.round((current - previous) * 10) / 10;
   const Icon = diff > 0 ? ArrowUpRight : diff < 0 ? ArrowDownRight : ArrowRight;
@@ -71,7 +71,7 @@ function Delta({ current, previous, unit = '', previousLabel }: {
   return (
     <span className="monthly-delta">
       <Icon size={14} aria-hidden="true" />
-      {t('monthly.vsPrevious', { diff: `${sign}${diff.toLocaleString()}${unit}`, month: previousLabel })}
+      {t('monthly.vsPrevious', { diff: `${sign}${diff.toLocaleString(intlLocale(locale))}${unit}`, month: previousLabel })}
     </span>
   );
 }

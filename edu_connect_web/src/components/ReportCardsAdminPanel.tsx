@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { FileCheck2, FileX2, Loader2 } from 'lucide-react';
 import { api } from '../lib/api';
+import { localeToIntl } from '../lib/formatters';
 import { useLocale } from '../lib/i18n';
+import { useConfirm } from './confirmContextValue';
 import ReportCardView, { type ReportCardData } from './ReportCardView';
 
 interface Semester {
@@ -28,7 +30,8 @@ function errorMessage(error: unknown, fallback: string) {
 }
 
 export default function ReportCardsAdminPanel({ classes }: ReportCardsAdminPanelProps) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const { confirm } = useConfirm();
   const queryClient = useQueryClient();
   const [classId, setClassId] = useState('');
   const [semesterId, setSemesterId] = useState('');
@@ -129,16 +132,16 @@ export default function ReportCardsAdminPanel({ classes }: ReportCardsAdminPanel
         <div className="table-actions">
           <span className={`badge badge-compact ${published.length ? 'badge-success' : 'badge-warning'}`}>
             {published.length
-              ? t('reportCards.statusPublished', { date: new Date(publishedAt).toLocaleDateString() })
+              ? t('reportCards.statusPublished', { date: new Date(publishedAt).toLocaleDateString(localeToIntl(locale)) })
               : t('reportCards.statusDraft')}
           </span>
           <button
             type="button"
             className="btn btn-primary btn-compact"
             disabled={publishMutation.isPending || cards.length === 0}
-            onClick={() => {
+            onClick={async () => {
               const key = published.length ? 'reportCards.republishConfirm' : 'reportCards.publishConfirm';
-              if (window.confirm(t(key, { count: cards.length }))) publishMutation.mutate();
+              if (await confirm({ message: t(key, { count: cards.length }) })) publishMutation.mutate();
             }}
           >
             {publishMutation.isPending ? <Loader2 size={14} className="spin-icon" /> : <FileCheck2 size={14} />}
@@ -149,8 +152,8 @@ export default function ReportCardsAdminPanel({ classes }: ReportCardsAdminPanel
               type="button"
               className="btn btn-danger btn-compact"
               disabled={unpublishMutation.isPending}
-              onClick={() => {
-                if (window.confirm(t('reportCards.unpublishConfirm'))) unpublishMutation.mutate();
+              onClick={async () => {
+                if (await confirm({ message: t('reportCards.unpublishConfirm'), danger: true })) unpublishMutation.mutate();
               }}
             >
               <FileX2 size={14} /> {t('reportCards.unpublish')}

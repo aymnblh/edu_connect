@@ -103,7 +103,8 @@ class ObservabilityMiddleware(BaseHTTPMiddleware):
             status_code = response.status_code
             return response
         finally:
-            route = getattr(request.scope.get("route"), "path", request.url.path)
+            route_obj = request.scope.get("route")
+            route = getattr(route_obj, "path", "__unmatched__") if route_obj else "__unmatched__"
             metrics.record(
                 method=request.method.upper(),
                 route=route,

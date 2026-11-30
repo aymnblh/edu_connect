@@ -9,7 +9,7 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_audit_event
-from app.core.security import get_current_user, get_password_hash
+from app.core.security import get_current_user, get_password_hash_async
 from app.db.database import get_db
 from app.models import RefreshToken, School, User, UserRole
 
@@ -195,7 +195,7 @@ async def create_system_user(
         full_name=payload.full_name.strip(),
         role=payload.role,
         phone=payload.phone.strip() if payload.phone else None,
-        password_hash=get_password_hash(payload.password),
+        password_hash=await get_password_hash_async(payload.password),
         terms_accepted_at=now,
         terms_version=TERMS_VERSION,
     )
@@ -366,7 +366,7 @@ async def reset_system_user_password(
     if not user:
         raise HTTPException(status_code=404, detail="Utilisateur introuvable.")
 
-    user.password_hash = get_password_hash(payload.password)
+    user.password_hash = await get_password_hash_async(payload.password)
     user.invite_code = None
     user.invite_expires_at = None
     user.token_version = (user.token_version or 0) + 1

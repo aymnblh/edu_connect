@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy import text
@@ -22,7 +23,20 @@ class RLSAsyncSession(AsyncSession):
             )
 
 
-engine = create_async_engine(settings.database_url, echo=False)
+_engine_kwargs: dict = {
+    "echo": False,
+    "pool_pre_ping": True,
+    "pool_recycle": 1800,
+}
+if "sqlite" not in settings.database_url:
+    _engine_kwargs.update({
+        "pool_size": 20,
+        "max_overflow": 20,
+    })
+if "asyncpg" in settings.database_url:
+    _engine_kwargs["connect_args"] = {"command_timeout": 30}
+
+engine = create_async_engine(settings.database_url, **_engine_kwargs)
 AsyncSessionLocal = async_sessionmaker(
     engine,
     class_=RLSAsyncSession,
@@ -31,6 +45,34 @@ AsyncSessionLocal = async_sessionmaker(
 
 class Base(DeclarativeBase):
     pass
+
+
+@asynccontextmanager
+async def ws_db_session(
+    *,
+    school_id: str | None = None,
+    is_system_admin: bool = False,
+):
+    """Open a short-lived RLS-scoped session for WebSocket auth/message persistence."""
+    async with AsyncSessionLocal() as session:
+        if school_id or is_system_admin:
+            await set_request_rls_context(
+                session,
+                school_id=school_id,
+                is_system_admin=is_system_admin,
+            )
+        try:
+            yield session
+        except Exception:
+            await session.rollback()
+            raise
+        finally:
+            if session.in_transaction():
+                await session.rollback()
+            try:
+                await session.execute(text("RESET ALL"))
+            except Exception:
+                pass
 
 async def get_db() -> AsyncSession:
     """

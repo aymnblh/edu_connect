@@ -227,7 +227,7 @@ export default function RegisterSchool() {
                   style={{ marginTop: '0.25rem' }}
                 />
                 <span style={{ fontSize: '0.9rem' }}>
-                  {t('register.termsLabel')} <Link to="/policies" className="link-hover-primary" target="_blank" rel="noopener noreferrer">(Policies)</Link>
+                  {t('register.termsLabel')} <Link to="/policies" className="link-hover-primary" target="_blank" rel="noopener noreferrer">({t('nav.legal')})</Link>
                 </span>
               </label>
 
@@ -237,7 +237,7 @@ export default function RegisterSchool() {
 
               <div className="login-footer" style={{ justifyContent: 'center', marginTop: '1rem' }}>
                 <span>{t('register.alreadyHaveAccount')}</span>
-                <Link to="/login" className="link-hover-primary" style={{ marginLeft: '0.5rem' }}>
+                <Link to="/login" className="link-hover-primary" style={{ marginInlineStart: '0.5rem' }}>
                   {t('register.backToLogin')}
                 </Link>
               </div>

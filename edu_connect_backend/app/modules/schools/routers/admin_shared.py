@@ -89,6 +89,17 @@ class UserSimpleOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class StaffListItemOut(BaseModel):
+    """Staff list output: never returns plaintext invite credentials."""
+    id: str
+    email: str
+    full_name: str
+    role: str
+    has_pending_invite: bool = False
+    deactivated_at: datetime | None = None
+    model_config = {"from_attributes": True}
+
+
 class ArchiveStudentRequest(BaseModel):
     reason: str
 
@@ -168,16 +179,17 @@ async def _create_invited_staff_user(
     if not current_user.school_id:
         raise HTTPException(status_code=400, detail="You are not assigned to a school.")
 
+    normalized_email = str(payload.email).strip().lower()
     # Row security hides other schools' users unless the lookup email is declared.
-    await set_auth_lookup_email(db, str(payload.email))
-    stmt = select(User).where(User.email == payload.email)
+    await set_auth_lookup_email(db, normalized_email)
+    stmt = select(User).where(User.email == normalized_email)
     result = await db.execute(stmt)
     if result.scalar_one_or_none():
         raise HTTPException(status_code=409, detail="Un compte avec cet email existe deja.")
 
     invited_user = User(
         id=str(uuid.uuid4()),
-        email=payload.email,
+        email=normalized_email,
         full_name=payload.full_name,
         role=payload.role,
         school_id=current_user.school_id,

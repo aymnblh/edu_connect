@@ -25,7 +25,7 @@ class AppConstants {
   );
 
   /// Optional comma-separated SHA-256 fingerprints (hex or base64, with or
-  /// without colons) of allowed leaf/intermediate X.509 certificates for
+  /// without colons) of allowed leaf X.509 certificates for
   /// [apiBaseUrl]. When non-empty, native builds reject any certificate not
   /// matching one of these pins.
   static const String apiCertSha256Pins = String.fromEnvironment(

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, History, UserRound, X } from 'lucide-react';
 import { api } from '../lib/api';
+import { localeToIntl } from '../lib/formatters';
 import { useLocale } from '../lib/i18n';
 import HealthRecordForm, { type HealthRecord } from './HealthRecordForm';
 
@@ -26,8 +27,8 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   );
 }
 
-const dateTime = (iso?: string | null) => (iso ? new Date(iso).toLocaleString() : '—');
-const date = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString() : '—');
+const dateTime = (iso?: string | null, intlLocale = 'fr-DZ') => (iso ? new Date(iso).toLocaleString(intlLocale) : '—');
+const date = (iso?: string | null, intlLocale = 'fr-DZ') => (iso ? new Date(iso).toLocaleDateString(intlLocale) : '—');
 
 /* ── Student file ─────────────────────────────────────────────────────── */
 
@@ -57,7 +58,8 @@ interface StudentFile {
 }
 
 export function StudentFileModal({ studentId, onClose }: { studentId: string; onClose: () => void }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const intl = localeToIntl(locale);
   const [selectedSemesterId, setSelectedSemesterId] = useState<string>('');
   const fileQuery = useQuery<StudentFile>({
     queryKey: ['student-file', studentId, selectedSemesterId],
@@ -156,7 +158,7 @@ export function StudentFileModal({ studentId, onClose }: { studentId: string; on
             {file.remarks.length === 0 && <p className="report-card-muted">{t('records.none')}</p>}
             <ul className="record-list">
               {file.remarks.map((r, i) => (
-                <li key={i}><strong>{r.title}</strong> · {date(r.date)} — {r.content}</li>
+                <li key={i}><strong>{r.title}</strong> · {date(r.date, intl)} — {r.content}</li>
               ))}
             </ul>
             <h3>{t('reportCards.tab')}</h3>
@@ -195,7 +197,8 @@ const STAT_KEYS = ['grades_entered', 'grades_pending_approval', 'attendance_reco
   'lessons_logged', 'corrections', 'failed_sign_ins'];
 
 export function TeacherHistoryModal({ teacherId, onClose }: { teacherId: string; onClose: () => void }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const intl = localeToIntl(locale);
   const historyQuery = useQuery<TeacherHistory>({
     queryKey: ['teacher-history', teacherId],
     queryFn: async () => (await api.get(`/admin/teachers/${teacherId}/history`, { params: { days: 30 } })).data,
@@ -212,7 +215,7 @@ export function TeacherHistoryModal({ teacherId, onClose }: { teacherId: string;
       {data && (
         <div className="record-sections">
           <p className="dashboard-section-copy">
-            {data.teacher.email} · {t('records.lastSignIn', { date: dateTime(data.teacher.last_sign_in) })}
+            {data.teacher.email} · {t('records.lastSignIn', { date: dateTime(data.teacher.last_sign_in, intl) })}
             {data.teacher.deactivated_at && <span className="badge badge-compact badge-danger"> {t('director.team.deactivated')}</span>}
           </p>
           <section>
@@ -240,7 +243,7 @@ export function TeacherHistoryModal({ teacherId, onClose }: { teacherId: string;
             {data.recent_activity.length === 0 && <p className="report-card-muted">{t('records.none')}</p>}
             <ul className="record-list">
               {data.recent_activity.map((event, i) => (
-                <li key={i}>{dateTime(event.created_at)} — {actionLabel(event.action)}</li>
+                <li key={i}>{dateTime(event.created_at, intl)} — {actionLabel(event.action)}</li>
               ))}
             </ul>
           </section>

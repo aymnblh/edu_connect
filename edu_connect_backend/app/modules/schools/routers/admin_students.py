@@ -2,65 +2,30 @@
 import csv
 import io
 import secrets
-import string
 import uuid
-from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
-from pydantic import BaseModel, EmailStr
-from sqlalchemy import delete, func, select, update
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.access import DIRECTOR_MANAGED_ROLES, INVITABLE_STAFF_ROLES
 from app.core.audit import record_audit_event
 from app.core.config import settings
-from app.core.rls import set_auth_lookup_email
-from app.core.security import get_current_user, get_password_hash
+from app.core.malware_scan import scan_upload
+from app.core.security import get_current_user
 from app.db.database import get_db
 from app.models import (
-    Attendance,
-    AttendanceStatus,
     Class,
     ClassMember,
-    Course,
-    Grade,
     PendingLink,
     RefreshToken,
     School,
-    Semester,
     Student,
     StudentParent,
     User,
-    UserRole,
-)
-from app.modules.academics.averages import (
-    grade_score_on_twenty,
-    load_grade_coefficients,
-    weighted_averages_by_group,
-)
-from app.modules.schools.calendar import ALGERIA_TZ, algerian_trimesters
-from app.modules.schools.insights import (
-    AVERAGE_DROP,
-    LATES_30D,
-    LOW_AVERAGE,
-    UNJUSTIFIED_ABSENCES_30D,
-    AttendanceFact,
-    attendance_weeks,
-    class_attendance,
-    students_at_risk,
-    week_start,
 )
 from app.schemas import (
-    AnalyticsOverview,
-    ClassPerformance,
-    CourseCreate,
-    CourseOut,
     ParentLinkAuditOut,
-    SchoolCreate,
-    SchoolOut,
-    SemesterOut,
-    SemesterUpdate,
     StudentAdminOut,
     StudentRegeneratePin,
     TokenGenerationRequest,
@@ -73,7 +38,6 @@ from .admin_shared import (
     STUDENT_IMPORT_MAX_ROWS,
     StudentParentOut,
     _class_name_from_csv_row,
-    _normalized_csv_row,
     _student_name_from_csv_row,
 )
 
@@ -83,19 +47,23 @@ router = APIRouter()
 @router.get("/students", response_model=list[StudentAdminOut])
 async def list_students(
     include_archived: bool = False,
+    limit: int = 500,
+    offset: int = 0,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
-    """Admin: list all students in the school."""
+    """Admin: list students in the school."""
     if current_user.role.value not in ["principal", "secretary"]:
         raise HTTPException(status_code=403, detail="Only admins can list all students")
     if not current_user.school_id:
         return []
+    safe_limit = max(1, min(limit, 2000))
+    safe_offset = max(0, offset)
     stmt = select(Student).where(Student.school_id == current_user.school_id)
     if not include_archived:
         stmt = stmt.where(Student.archived_at.is_(None))
     result = await db.execute(
-        stmt.order_by(Student.full_name)
+        stmt.order_by(Student.full_name).limit(safe_limit).offset(safe_offset)
     )
     return result.scalars().all()
 
@@ -220,7 +188,11 @@ async def import_students(
     content = await file.read(settings.media_max_upload_bytes + 1)
     if len(content) > settings.media_max_upload_bytes:
         raise HTTPException(status_code=413, detail="CSV file is too large.")
-    decoded = content.decode("utf-8-sig")
+    await scan_upload(content, filename=file.filename, content_type=file.content_type or "text/csv")
+    try:
+        decoded = content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise HTTPException(status_code=400, detail="Le fichier CSV doit etre encode en UTF-8.")
     try:
         dialect = csv.Sniffer().sniff(decoded[:4096], delimiters=",;\t")
     except csv.Error:
@@ -233,14 +205,20 @@ async def import_students(
         )
 
     current_year_suffix = str(datetime.now().year)[2:]
-    count_stmt = select(func.count(Student.id)).where(Student.school_id == current_user.school_id)
-    count_res = await db.execute(count_stmt)
-    existing_count = count_res.scalar() or 0
+    existing_codes_rows = (
+        await db.execute(
+            select(Student.student_id).where(
+                Student.school_id == current_user.school_id,
+                Student.student_id.is_not(None),
+            )
+        )
+    ).scalars().all()
+    used_codes: set[str] = {code for code in existing_codes_rows if code}
+    existing_count = len(used_codes)
     import_count = 0
     skipped_count = 0
     assigned_count = 0
     unknown_classes: set[str] = set()
-    used_codes: set[str] = set()
     classes_by_name = {
         name.strip().lower(): class_id
         for class_id, name in (
@@ -254,13 +232,7 @@ async def import_students(
             serial = existing_count + import_count + 1
             while True:
                 student_id_code = f"{prefix}{current_year_suffix}-{serial:03d}"
-                existing_code = await db.execute(
-                    select(Student.id).where(
-                        Student.school_id == current_user.school_id,
-                        Student.student_id == student_id_code,
-                    )
-                )
-                if student_id_code not in used_codes and not existing_code.scalar_one_or_none():
+                if student_id_code not in used_codes:
                     used_codes.add(student_id_code)
                     break
                 serial += 1

@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { HeartPulse, Loader2, Plus, Trash2 } from 'lucide-react';
 import { api } from '../lib/api';
+import { localeToIntl } from '../lib/formatters';
 import { useLocale } from '../lib/i18n';
+import { useConfirm } from './confirmContextValue';
 
 interface Contact {
   name: string;
@@ -57,6 +59,16 @@ export default function HealthRecordForm({ studentId, mode, initial }: HealthRec
   const [saved, setSaved] = useState<HealthRecord | null>(null);
   const [notice, setNotice] = useState('');
   const record = saved ?? initial ?? recordQuery.data;
+  if (!initial && recordQuery.isError && !record) {
+    return (
+      <div className="notice-box" role="alert">
+        <span>{errorMessage(recordQuery.error, t('common.errorGeneric'))}</span>
+        <button type="button" className="btn btn-secondary btn-compact" onClick={() => void recordQuery.refetch()}>
+          {t('common.retry')}
+        </button>
+      </div>
+    );
+  }
   if (!record) return <p className="dashboard-section-copy">{t('common.loading')}</p>;
   // Re-created from the server copy after every save or erase.
   return (
@@ -83,7 +95,8 @@ type HealthEditorProps = {
 };
 
 function HealthEditor({ studentId, mode, record, notice, onSaved }: HealthEditorProps) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const { confirm } = useConfirm();
   const queryClient = useQueryClient();
   const queryKey = ['health', studentId];
   const [form, setForm] = useState<HealthRecord>(record);
@@ -163,7 +176,7 @@ function HealthEditor({ studentId, mode, record, notice, onSaved }: HealthEditor
       {form.exists && form.consent_given_at && (
         <p className="report-card-muted">
           {t(form.consent_method === 'paper' ? 'health.consentPaper' : 'health.consentApp', {
-            date: new Date(form.consent_given_at).toLocaleDateString(),
+            date: new Date(form.consent_given_at).toLocaleDateString(localeToIntl(locale)),
           })}
         </p>
       )}
@@ -236,7 +249,11 @@ function HealthEditor({ studentId, mode, record, notice, onSaved }: HealthEditor
         </button>
         {form.exists && (
           <button type="button" className="btn btn-danger btn-compact" disabled={deleteMutation.isPending}
-            onClick={() => window.confirm(mode === 'parent' ? t('health.withdrawConfirm') : t('health.deleteConfirm')) && deleteMutation.mutate()}>
+            onClick={async () => {
+              if (await confirm({ message: mode === 'parent' ? t('health.withdrawConfirm') : t('health.deleteConfirm'), danger: true })) {
+                deleteMutation.mutate();
+              }
+            }}>
             <Trash2 size={14} /> {mode === 'parent' ? t('health.withdraw') : t('health.delete')}
           </button>
         )}

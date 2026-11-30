@@ -4,6 +4,7 @@ import { isAxiosError } from 'axios';
 import { CalendarClock, Loader2, Trash2, UserX } from 'lucide-react';
 import { api } from '../lib/api';
 import { type Locale, useLocale } from '../lib/i18n';
+import { useConfirm } from './confirmContextValue';
 
 export interface MeetingSlot {
   id: string;
@@ -86,6 +87,7 @@ const defaultDate = () => {
 
 export function TeacherMeetingsPanel({ classes }: { classes: Array<{ id: string; name: string }> }) {
   const { t, locale } = useLocale();
+  const { confirm } = useConfirm();
   const queryClient = useQueryClient();
   const slotsQuery = useSlots('teacher');
   const [form, setForm] = useState({
@@ -216,13 +218,21 @@ export function TeacherMeetingsPanel({ classes }: { classes: Array<{ id: string;
                 <div className="table-actions">
                   {slot.is_booked && (
                     <button type="button" className="btn btn-secondary btn-compact" disabled={cancelMutation.isPending}
-                      onClick={() => window.confirm(t('meetings.freeConfirm')) && cancelMutation.mutate(slot.id)}>
+                      onClick={() => {
+                            void confirm({ message: t('meetings.freeConfirm'), danger: true }).then((ok) => {
+                              if (ok) cancelMutation.mutate(slot.id);
+                            });
+                          }}>
                       <UserX size={14} /> {t('meetings.freeSlot')}
                     </button>
                   )}
                   <button type="button" className="btn btn-danger btn-compact" disabled={deleteMutation.isPending}
                     aria-label={t('common.delete')} title={t('common.delete')}
-                    onClick={() => window.confirm(t('meetings.deleteConfirm')) && deleteMutation.mutate(slot.id)}>
+                    onClick={() => {
+                            void confirm({ message: t('meetings.deleteConfirm'), danger: true }).then((ok) => {
+                              if (ok) deleteMutation.mutate(slot.id);
+                            });
+                          }}>
                     <Trash2 size={14} />
                   </button>
                 </div>
@@ -239,6 +249,7 @@ export function TeacherMeetingsPanel({ classes }: { classes: Array<{ id: string;
 
 export function ParentMeetingsPanel({ studentId }: { studentId: string }) {
   const { t, locale } = useLocale();
+  const { confirm } = useConfirm();
   const queryClient = useQueryClient();
   const slotsQuery = useSlots('parent');
   const [bookingId, setBookingId] = useState<string | null>(null);
@@ -291,7 +302,11 @@ export function ParentMeetingsPanel({ studentId }: { studentId: string }) {
             {slot.location && <div className="report-card-muted">{slot.location}</div>}
           </div>
           <button type="button" className="btn btn-secondary btn-compact" disabled={cancelMutation.isPending}
-            onClick={() => window.confirm(t('meetings.cancelConfirm')) && cancelMutation.mutate(slot.id)}>
+            onClick={() => {
+                    void confirm({ message: t('meetings.cancelConfirm'), danger: true }).then((ok) => {
+                      if (ok) cancelMutation.mutate(slot.id);
+                    });
+                  }}>
             <UserX size={14} /> {t('meetings.cancel')}
           </button>
         </div>

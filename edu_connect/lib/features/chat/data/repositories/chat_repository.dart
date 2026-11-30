@@ -11,6 +11,7 @@ class ChatRepository {
   final ApiService _api = ApiService.instance;
 
   WebSocketChannel? _channel;
+  StreamSubscription<dynamic>? _wsSub;
   final _controller = StreamController<MessageModel>.broadcast();
 
   Stream<MessageModel> get messageStream => _controller.stream;
@@ -26,12 +27,16 @@ class ChatRepository {
   /// Connect to WebSocket room for real-time messages
   Future<void> connect(String classId) async {
     final token = await appSecureStorage.read(key: 'access_token');
+    await _wsSub?.cancel();
+    _wsSub = null;
     await _channel?.sink.close();
+    _channel = null;
     final uri = Uri.parse('${AppConstants.wsBaseUrl}/classes/$classId/ws');
-    _channel = WebSocketChannel.connect(uri);
-    _channel!.sink.add(jsonEncode({'type': 'auth', 'token': token ?? ''}));
+    final channel = WebSocketChannel.connect(uri);
+    _channel = channel;
+    channel.sink.add(jsonEncode({'type': 'auth', 'token': token ?? ''}));
 
-    _channel!.stream.listen(
+    _wsSub = channel.stream.listen(
       (raw) {
         try {
           final json = jsonDecode(raw as String) as Map<String, dynamic>;
@@ -49,9 +54,15 @@ class ChatRepository {
       },
       onError: (e) {
         if (kDebugMode) debugPrint('[WS] Stream error: $e');
+        if (identical(_channel, channel)) {
+          _channel = null;
+        }
       },
       onDone: () {
         if (kDebugMode) debugPrint('[WS] Connection closed');
+        if (identical(_channel, channel)) {
+          _channel = null;
+        }
       },
     );
   }
@@ -75,19 +86,25 @@ class ChatRepository {
     required String content,
     bool isAnnouncement = false,
   }) async {
-    _channel?.sink.add(jsonEncode({
+    final channel = _channel;
+    if (channel == null) {
+      throw StateError('WebSocket is not connected');
+    }
+    channel.sink.add(jsonEncode({
       'content': content,
       'is_announcement': isAnnouncement,
     }));
   }
 
   void disconnect() {
-    _channel?.sink.close();
+    unawaited(_wsSub?.cancel());
+    _wsSub = null;
+    unawaited(_channel?.sink.close());
     _channel = null;
   }
 
   void dispose() {
     disconnect();
-    _controller.close();
+    unawaited(_controller.close());
   }
 }

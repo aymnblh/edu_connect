@@ -1,3 +1,4 @@
+import asyncio
 import mimetypes
 import uuid
 from datetime import datetime, timezone
@@ -13,14 +14,18 @@ from app.core.access import (
     assert_class_read_access,
     assert_class_write_access,
     assert_parent_linked_to_student,
+    assert_scope_allows_course,
+    teacher_course_scope,
 )
 from app.core.config import settings
 from app.core.malware_scan import scan_upload
+from app.core.rate_limit import check_rate_limit
 from app.core.security import get_current_user
 from app.db.database import get_db
 from app.models import (
     Attendance,
     ConversationParticipant,
+    Course,
     DirectMessage,
     Grade,
     Homework,
@@ -72,11 +77,22 @@ class MediaAttachmentOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-def _safe_suffix(filename: str | None) -> str:
-    suffix = Path(filename or "").suffix.lower()
-    if len(suffix) > 12 or any(char in suffix for char in ("/", "\\", "\x00")):
-        return ""
-    return suffix
+_MIME_EXTENSION_MAP = {
+    "application/pdf": ".pdf",
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+    "text/plain": ".txt",
+    "text/csv": ".csv",
+    "application/msword": ".doc",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+    "application/vnd.ms-excel": ".xls",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
+}
+
+
+def _suffix_for_mime(content_type: str) -> str:
+    return _MIME_EXTENSION_MAP.get(content_type, "")
 
 
 def _storage_root() -> Path:
@@ -132,16 +148,40 @@ async def _assert_class_message_access(
         raise HTTPException(status_code=403, detail="Only the sender can attach files to this message.")
 
 
+async def _assert_teacher_course_scope_for_record(
+    cls,
+    record,
+    current_user: User,
+    db: AsyncSession,
+) -> None:
+    if current_user.role != UserRole.teacher:
+        return
+    course_id = getattr(record, "course_id", None)
+    subject = getattr(record, "subject", None)
+    if not course_id and not subject:
+        return
+    scope = await teacher_course_scope(cls, current_user, db)
+    if scope is None:
+        return
+    course = await db.get(Course, course_id) if course_id else None
+    if not scope.allows(course_id, subject):
+        assert_scope_allows_course(scope, course)
+
+
 async def _assert_parent_record_access(record, current_user: User, db: AsyncSession, *, write: bool) -> None:
     if write:
         cls = await assert_class_write_access(record.class_id, current_user, db)
         if record.school_id != cls.school_id:
             raise HTTPException(status_code=403, detail="Access denied.")
+        if isinstance(record, Grade):
+            await _assert_teacher_course_scope_for_record(cls, record, current_user, db)
         return
 
     cls = await assert_class_read_access(record.class_id, current_user, db)
     if record.school_id != cls.school_id:
         raise HTTPException(status_code=403, detail="Access denied.")
+    if isinstance(record, Grade):
+        await _assert_teacher_course_scope_for_record(cls, record, current_user, db)
     if current_user.role == UserRole.parent:
         await assert_parent_linked_to_student(record.student_id, current_user.id, db, school_id=cls.school_id)
         if isinstance(record, Grade) and not record.is_approved:
@@ -170,6 +210,7 @@ async def _assert_parent_access(
             cls = await assert_class_read_access(record.class_id, current_user, db)
         if record.school_id != cls.school_id:
             raise HTTPException(status_code=403, detail="Access denied.")
+        await _assert_teacher_course_scope_for_record(cls, record, current_user, db)
         return record.school_id
 
     if normalized_type == "grade":
@@ -265,6 +306,7 @@ async def upload_attachment(
     if not settings.media_uploads_enabled:
         raise HTTPException(status_code=503, detail="File uploads are disabled for this deployment.")
 
+    await check_rate_limit(f"media_upload:{current_user.id}", limit=30, window_seconds=3600)
     normalized_type = parent_type.strip().lower()
     school_id = await _assert_parent_access(normalized_type, parent_id, current_user, db, write=True)
     content = await _read_upload(file)
@@ -272,11 +314,11 @@ async def upload_attachment(
     await scan_upload(content, filename=file.filename, content_type=content_type)
 
     attachment_id = str(uuid.uuid4())
-    suffix = _safe_suffix(file.filename)
+    suffix = _suffix_for_mime(content_type)
     storage_key = f"{school_id}/{normalized_type}/{attachment_id}{suffix}"
     path = _storage_path(storage_key)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(content)
+    await asyncio.to_thread(path.parent.mkdir, parents=True, exist_ok=True)
+    await asyncio.to_thread(path.write_bytes, content)
 
     attachment = MediaAttachment(
         id=attachment_id,
@@ -290,7 +332,11 @@ async def upload_attachment(
         size_bytes=len(content),
     )
     db.add(attachment)
-    await db.commit()
+    try:
+        await db.commit()
+    except Exception:
+        await asyncio.to_thread(path.unlink, missing_ok=True)
+        raise
     await db.refresh(attachment)
     return attachment
 

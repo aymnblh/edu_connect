@@ -1,4 +1,4 @@
-"""Generate an executive 6-slide PowerPoint presentation for school directors (WaselEdu)."""
+"""Generate an executive 7-slide PowerPoint presentation for school directors (WaselEdu)."""
 from pathlib import Path
 from pptx import Presentation
 from pptx.dml.color import RGBColor
@@ -122,7 +122,7 @@ def add_bullets(slide, left, top, width, height, items, font_size=12.5, color=IN
     return tb
 
 
-def add_header_footer(slide, kicker, title, subtitle, slide_num, total=6):
+def add_header_footer(slide, kicker, title, subtitle, slide_num, total=7):
     set_bg(slide, PAPER)
     # Header bar background
     add_rect(slide, Inches(0), Inches(0), Inches(13.333), Inches(1.42), SURFACE)
@@ -256,7 +256,7 @@ def build_deck():
         y_pos += 0.95
 
     set_notes(s1, """[0:00 - 0:45 | ACCROCHE]
-« Bonjour Monsieur le Directeur / Madame la Directrice, merci pour votre accueil. Je sais que votre temps est précieux : cette présentation dure 6 minutes chrono.
+« Bonjour Monsieur le Directeur / Madame la Directrice, merci pour votre accueil. Je sais que votre temps est précieux : cette présentation dure 7 minutes chrono.
 
 Nous avons conçu WaselEdu spécialement pour les écoles privées algériennes afin de remplacer les groupes WhatsApp ingérables et les fichiers Excel dispersés par une seule application sécurisée — en arabe, français et anglais, sur semaine dimanche-jeudi, 3 trimestres, barème sur 20 et paiements au guichet en dinars. »""")
 
@@ -504,15 +504,101 @@ Sur la sécurité : personne ne peut s'inscrire seul, votre base est totalement 
 Sur la mise en place : pas besoin d'attendre septembre. En 24 heures vous êtes opérationnels : nous importons avec vous votre fichier Excel élèves et profs, vous imprimez les petites cartes QR parents par classe — chaque parent scanne et choisit sa langue en 30 secondes — et dès le lendemain matin l'école tourne sur WaselEdu. »""")
 
     # =========================================================================
-    # SLIDE 5 — TARIFICATION & ROI
+    # SLIDE 5 — FEUILLE DE ROUTE & INNOVATIONS EN COURS
+    # =========================================================================
+    s5_ai = prs.slides.add_slide(blank)
+    add_header_footer(
+        s5_ai,
+        "04 · Feuille de Route & Innovations en Cours",
+        "Ce que nous construisons pour aller encore plus loin",
+        "Des assistants IA concrets, souverains et validés par l'humain — conçus pour faire gagner des heures chaque semaine.",
+        5
+    )
+
+    roadmap_cards = [
+        (
+            Inches(0.60), PRIMARY, SUCCESS_BG, PRIMARY, 1.5,
+            "PHASE 1 · PROCHAINEMENT",
+            "Assistants Enseignants &\nDirection",
+            "Gain de temps immédiat", PRIMARY_SOFT, Inches(2.35),
+            [
+                ("Appréciations bulletins : ", "brouillons personnalisés (AR/FR/EN) à partir des notes et remarques, validés par le prof."),
+                ("Annonces trilingues 1 clic : ", "3 idées saisies → avis officiel prêt en Arabe, Français et Anglais."),
+                ("Chat traduit & apaisé : ", "traduction AR/FR/EN/Darja et alerte ton respectueux avant envoi."),
+                ("Garde-fou cantine : ", "détection auto d'allergènes oubliés avant publication du menu."),
+            ]
+        ),
+        (
+            Inches(4.74), GOLD_DARK, SURFACE, BORDER, 1.0,
+            "PHASE 2 · EN DÉVELOPPEMENT",
+            "Zéro Ressaisie &\nPilotage Prédictif",
+            "Efficacité opérationnelle", GOLD_SOFT, Inches(2.35),
+            [
+                ("Cahier de textes vocal / photo : ", "note vocale (FR/AR/Darja) ou photo tableau → séance et devoir créés."),
+                ("Import intelligent universel : ", "Excel complexes, PDF ou listes papier nettoyés et importés sans effort."),
+                ("Scan notes & justificatifs : ", "pré-saisie des feuilles /20 et contrôle auto des certificats médicaux."),
+                ("Vigilance prédictive & Bilan IA : ", "synthèse mensuelle prête à lire et alerte précoce avant la chute."),
+            ]
+        ),
+        (
+            Inches(8.88), DEEP, SURFACE, BORDER, 1.0,
+            "PHASE 3 · VISION PREMIUM",
+            "Expérience Famille &\nOrganisation",
+            "Valeur perçue par les parents", PRIMARY_SOFT, Inches(2.45),
+            [
+                ("Compagnon devoirs parents : ", "aide le parent à expliquer la leçon du prof avec 5 questions de révision."),
+                ("Résumé hebdo famille : ", "bilan clair chaque week-end (examens, devoirs, progrès, écolage)."),
+                ("Assistant infos école : ", "répond 24/7 aux questions courantes (vacances, cantine, solde, RDV)."),
+                ("Emplois du temps optimisés : ", "génération sans conflit (Dim–Jeu) selon les disponibilités des profs."),
+            ]
+        ),
+    ]
+
+    cy = Inches(1.68)
+    cw = Inches(3.85)
+    ch = Inches(4.30)
+    for cx, accent, bg_col, b_col, b_pt, r_tag, r_title, r_pill, pill_bg, pill_w, r_items in roadmap_cards:
+        add_rect(s5_ai, cx, cy, cw, ch, bg_col, border_color=b_col, border_pt=b_pt, rounded=True)
+        add_rect(s5_ai, cx, cy, cw, Inches(0.08), accent)
+        add_textbox(s5_ai, cx + Inches(0.22), cy + Inches(0.16), cw - Inches(0.44), Inches(0.24),
+                    r_tag, font_size=9.5, bold=True, color=accent)
+        add_textbox(s5_ai, cx + Inches(0.22), cy + Inches(0.40), cw - Inches(0.44), Inches(0.54),
+                    r_title, font_size=14, bold=True, color=DEEP, line_spacing=1.12)
+        add_pill(s5_ai, cx + Inches(0.22), cy + Inches(0.98), pill_w, Inches(0.30),
+                 r_pill, pill_bg, DEEP, font_size=9.5)
+        add_bullets(s5_ai, cx + Inches(0.20), cy + Inches(1.36), cw - Inches(0.40), Inches(2.84),
+                    r_items, font_size=10.5, bullet_color=accent, space_after=5.5)
+
+    # Bottom sovereignty & pioneer callout banner
+    add_rect(s5_ai, Inches(0.60), Inches(6.14), Inches(12.13), Inches(0.72), DEEP, rounded=True)
+    add_rect(s5_ai, Inches(0.60), Inches(6.14), Inches(0.10), Inches(0.72), GOLD)
+    add_textbox(
+        s5_ai, Inches(0.84), Inches(6.18), Inches(11.72), Inches(0.64),
+        "🔒  IA Souveraine & Loi 18-07 : validation humaine obligatoire, aucune donnée santé envoyée à une IA externe, "
+        "cloisonnement strict par école — accès prioritaire inclus pour nos Écoles Pionnières.",
+        font_size=11.5, bold=True, color=CREAM, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.18
+    )
+
+    set_notes(s5_ai, """[4:45 - 5:45 | FEUILLE DE ROUTE & IA SOUVERAINE]
+« Tout ce que nous venons de voir aux slides 1 à 4 fonctionne déjà dès aujourd'hui. Mais quand vous choisissez WaselEdu, vous choisissez aussi une plateforme qui évolue chaque trimestre avec vous.
+
+Voici ce sur quoi nous travaillons activement pour faire gagner encore plus de temps à vos équipes :
+1. En Phase 1 (prochainement) : aide à la rédaction des appréciations de bulletins en arabe, français et anglais — toujours relue et validée par le professeur — rédaction d'annonces trilingues en 1 clic, traduction instantanée des messages avec filtre de ton respectueux, et contrôle automatique des allergènes à la cantine.
+2. En Phase 2 : saisie du cahier de textes par simple note vocale (français, arabe ou darja) ou photo du tableau, import universel de vos listes Excel/PDF sans mise en forme manuelle, et synthèse narrative automatique sur votre Bilan Mensuel avec vigilance précoce.
+3. En Phase 3 : compagnon de révision pour les parents à la maison, résumé hebdomadaire famille et génération automatique des emplois du temps Dimanche–Jeudi sans conflit.
+
+Un point essentiel sur la sécurité (Loi 18-07) : notre IA reste 100 % assistée et souveraine — l'humain valide toujours, aucune fiche santé ne quitte votre espace, et nos 10 Écoles Pionnières bénéficient d'un accès prioritaire à chaque nouveauté. »""")
+
+    # =========================================================================
+    # SLIDE 6 — TARIFICATION & ROI
     # =========================================================================
     s5 = prs.slides.add_slide(blank)
     add_header_footer(
         s5,
-        "04 · Investissement & Rentabilité",
+        "05 · Investissement & Rentabilité",
         "Une formule Tout Inclus, transparente et vite rentabilisée",
         "Tous les modules, Web + Android + iOS, hébergement souverain et support — tranches progressives HT (plancher 180 000 DA/an).",
-        5
+        6
     )
 
     tiers = [
@@ -562,16 +648,16 @@ Sur la mise en place : pas besoin d'attendre septembre. En 24 heures vous êtes 
 
     # ROI & Pioneer Offer Box (bottom left)
     add_rect(s5, Inches(0.6), Inches(4.78), Inches(7.7), Inches(1.95), DEEP, border_color=GOLD, border_pt=1.0, rounded=True)
-    add_textbox(s5, Inches(0.88), Inches(4.96), Inches(7.1), Inches(0.32),
+    add_textbox(s5, Inches(0.88), Inches(4.94), Inches(7.1), Inches(0.30),
                 "OFFRE 10 ÉCOLES PIONNIÈRES  ·  ROI IMMÉDIAT", font_size=10.5, bold=True, color=GOLD)
-    add_textbox(s5, Inches(0.88), Inches(5.32), Inches(7.15), Inches(0.55),
-                "−20 % la 1re année pour nos 10 premières écoles partenaires.",
-                font_size=16, bold=True, color=WHITE)
+    add_textbox(s5, Inches(0.88), Inches(5.26), Inches(7.15), Inches(0.52),
+                "−20 % la 1re année + accès prioritaire aux nouveautés IA.",
+                font_size=15.5, bold=True, color=WHITE)
     add_textbox(
-        s5, Inches(0.88), Inches(5.82), Inches(7.15), Inches(0.75),
+        s5, Inches(0.88), Inches(5.78), Inches(7.15), Inches(0.82),
         "Moins de 2 % d'une mensualité : il suffit de récupérer 2 à 3 retards d'écolage grâce aux rappels automatiques "
         "(ou d'éviter quelques repas gaspillés à la cantine) pour que WaselEdu soit 100 % autofinancé.",
-        font_size=11.8, color=CREAM, line_spacing=1.25
+        font_size=11.5, color=CREAM, line_spacing=1.22
     )
 
     # Referral Box (bottom right)
@@ -586,15 +672,15 @@ Sur la mise en place : pas besoin d'attendre septembre. En 24 heures vous êtes 
         font_size=11.3, color=INK, line_spacing=1.22
     )
 
-    set_notes(s5, """[4:45 - 5:45 | TARIFICATION & ROI]
+    set_notes(s5, """[5:45 - 6:45 | TARIFICATION & ROI]
 « Côté budget, c'est une seule formule tout inclus — tous les modules, Web + Android + iOS, hébergement en Algérie et support — par tranches progressives HT : 2 000 DA/an de 1 à 150 élèves (plancher 180 000 DA HT/an), 1 700 DA/an de 151 à 400 élèves, et 1 400 DA/an au-delà.
 
-Vous avez environ combien d'élèves cette année ? [Ex. 200 élèves → 150 × 2 000 + 50 × 1 700 = 385 000 DA HT/an, soit ~160 DA/élève/mois — et 308 000 DA HT la 1re année avec notre offre −20 % Écoles Pionnières réservée aux 10 premières écoles.]
+Vous avez environ combien d'élèves cette année ? [Ex. 200 élèves → 150 × 2 000 + 50 × 1 700 = 385 000 DA HT/an, soit ~160 DA/élève/mois — et 308 000 DA HT la 1re année avec notre offre −20 % Écoles Pionnières + accès prioritaire aux nouveautés IA réservés aux 10 premières écoles.]
 
 Cela représente moins de 2 % d'une mensualité. Concrètement, il suffit de récupérer 2 ou 3 retards d'écolage dans l'année grâce aux rappels automatiques pour que la plateforme soit entièrement rentabilisée. Et avec le parrainage, chaque confrère recommandé vous offre 2 mois gratuits à tous les deux dès son premier règlement. »""")
 
     # =========================================================================
-    # SLIDE 6 — OFFRE ZÉRO RISQUE & CLOSING
+    # SLIDE 7 — OFFRE ZÉRO RISQUE & CLOSING
     # =========================================================================
     s6 = prs.slides.add_slide(blank)
     set_bg(s6, DEEP)
@@ -668,7 +754,7 @@ Cela représente moins de 2 % d'une mensualité. Concrètement, il suffit de ré
         "شكراً لحسن استماعكم", font_size=16, bold=True, color=GOLD, align=PP_ALIGN.RIGHT
     )
 
-    set_notes(s6, """[5:45 - 6:30 | OFFRE ZÉRO RISQUE & CLOSING]
+    set_notes(s6, """[6:45 - 7:30 | OFFRE ZÉRO RISQUE & CLOSING]
 « Le mieux, ce n'est pas de me croire sur parole, c'est de le constater dans votre propre école sans aucun risque financier.
 
 Votre premier trimestre est 100 % offert — et s'il reste moins de 30 jours dans le trimestre en cours, nous offrons aussi le trimestre suivant complet. Vous testez tout avec votre équipe avant de payer un seul dinar.

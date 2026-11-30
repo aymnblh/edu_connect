@@ -68,7 +68,15 @@ export default function NurseDashboard() {
         </div>
 
         {studentsQuery.isLoading && <p className="dashboard-section-copy">{t('common.loading')}</p>}
-        {!studentsQuery.isLoading && (
+        {studentsQuery.isError && (
+          <div className="login-error" role="alert" style={{ marginBottom: '1rem' }}>
+            <span>{t('common.errorGeneric')}</span>
+            <button type="button" className="btn btn-secondary btn-compact" onClick={() => void studentsQuery.refetch()}>
+              {t('common.retry')}
+            </button>
+          </div>
+        )}
+        {!studentsQuery.isLoading && !studentsQuery.isError && (
           <div className="premium-table-wrapper">
             <table className="premium-table">
               <thead>
@@ -103,7 +111,7 @@ export default function NurseDashboard() {
             </table>
           </div>
         )}
-        {!studentsQuery.isLoading && visible.length === 0 && <p className="dashboard-section-copy">{t('fees.noMatch')}</p>}
+        {!studentsQuery.isLoading && !studentsQuery.isError && visible.length === 0 && <p className="dashboard-section-copy">{t('fees.noMatch')}</p>}
         <p className="report-card-muted">{t('infirmary.audit')}</p>
       </section>
 

@@ -8,5 +8,5 @@ export async function downloadStudentTemplate() {
   link.href = url;
   link.download = 'modele_import_eleves.csv';
   link.click();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

@@ -12,11 +12,15 @@ router = APIRouter(prefix="/notifications", tags=["notifications"])
 
 @router.get("/", response_model=List[NotificationOut])
 async def get_notifications(
+    limit: int = 100,
+    offset: int = 0,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     if not current_user.school_id:
         return []
+    safe_limit = max(1, min(limit, 300))
+    safe_offset = max(0, offset)
     stmt = (
         select(Notification)
         .where(
@@ -24,6 +28,8 @@ async def get_notifications(
             Notification.user_id == current_user.id,
         )
         .order_by(Notification.created_at.desc())
+        .limit(safe_limit)
+        .offset(safe_offset)
     )
     result = await db.execute(stmt)
     return result.scalars().all()

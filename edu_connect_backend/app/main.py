@@ -116,6 +116,21 @@ def _db_pool_snapshot() -> dict[str, int | None]:
     return snapshot
 
 
+_readiness_redis: Redis | None = None
+
+
+def _get_readiness_redis() -> Redis:
+    global _readiness_redis
+    if _readiness_redis is None:
+        _readiness_redis = Redis.from_url(
+            settings.redis_url,
+            socket_connect_timeout=1.5,
+            socket_timeout=1.5,
+            decode_responses=True,
+        )
+    return _readiness_redis
+
+
 @app.get("/health/ready", tags=["Health"])
 async def readiness(request: Request):
     ip_address = getattr(request.state, "ip_address", None) or (
@@ -131,19 +146,11 @@ async def readiness(request: Request):
     except Exception:
         checks["database"] = "error"
 
-    redis_client = Redis.from_url(
-        settings.redis_url,
-        socket_connect_timeout=1,
-        socket_timeout=1,
-        decode_responses=True,
-    )
     try:
-        await redis_client.ping()
+        await _get_readiness_redis().ping()
         checks["redis"] = "ok"
     except Exception:
         checks["redis"] = "error"
-    finally:
-        await redis_client.aclose()
 
     status_code = 200 if all(value == "ok" for value in checks.values()) else 503
     return JSONResponse(

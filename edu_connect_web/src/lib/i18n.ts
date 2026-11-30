@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import { academicsTranslations } from './locales/academics';
 import { commonTranslations } from './locales/common';
 import { directorTranslations } from './locales/director';
@@ -11,7 +11,6 @@ import type { Locale, TranslationMap, TranslationParams } from './locales/types'
 export type { Locale } from './locales/types';
 
 const localeStorageKey = 'educonnect_locale';
-const localeChangeEvent = 'educonnect_locale_change';
 const supportedLocales: Locale[] = ['fr', 'ar', 'en'];
 
 export const translations: TranslationMap = {
@@ -50,6 +49,37 @@ function applyDocumentLocale(locale: Locale) {
   document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';
 }
 
+let currentLocale: Locale = detectLocale();
+if (typeof document !== 'undefined') {
+  applyDocumentLocale(currentLocale);
+}
+const localeListeners = new Set<() => void>();
+let windowStorageBound = false;
+
+function subscribeLocale(listener: () => void) {
+  localeListeners.add(listener);
+  if (typeof window !== 'undefined' && !windowStorageBound) {
+    windowStorageBound = true;
+    window.addEventListener('storage', (event) => {
+      if (event.key === localeStorageKey) {
+        const next = normalizeLocale(event.newValue);
+        if (next !== currentLocale) {
+          currentLocale = next;
+          applyDocumentLocale(next);
+          localeListeners.forEach((cb) => cb());
+        }
+      }
+    });
+  }
+  return () => {
+    localeListeners.delete(listener);
+  };
+}
+
+function getLocaleSnapshot(): Locale {
+  return currentLocale;
+}
+
 function interpolate(value: string, params?: TranslationParams) {
   if (!params) {
     return value;
@@ -61,7 +91,7 @@ function interpolate(value: string, params?: TranslationParams) {
   );
 }
 
-export function t(key: string, params?: TranslationParams, locale: Locale = detectLocale()): string {
+export function t(key: string, params?: TranslationParams, locale: Locale = currentLocale): string {
   const entry = translations[key];
   if (!entry) {
     return key;
@@ -71,37 +101,16 @@ export function t(key: string, params?: TranslationParams, locale: Locale = dete
 }
 
 export function useLocale() {
-  const [locale, setLocaleState] = useState<Locale>(() => detectLocale());
-
-  useEffect(() => {
-    applyDocumentLocale(locale);
-  }, [locale]);
-
-  useEffect(() => {
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key === localeStorageKey) {
-        setLocaleState(normalizeLocale(event.newValue));
-      }
-    };
-
-    const handleLocaleChange = (event: Event) => {
-      const nextLocale = (event as CustomEvent<Locale>).detail;
-      setLocaleState(normalizeLocale(nextLocale));
-    };
-
-    window.addEventListener('storage', handleStorage);
-    window.addEventListener(localeChangeEvent, handleLocaleChange);
-    return () => {
-      window.removeEventListener('storage', handleStorage);
-      window.removeEventListener(localeChangeEvent, handleLocaleChange);
-    };
-  }, []);
+  const locale = useSyncExternalStore(subscribeLocale, getLocaleSnapshot, () => 'fr' as Locale);
 
   const setLocale = useCallback((nextLocale: Locale) => {
     const normalizedLocale = normalizeLocale(nextLocale);
-    localStorage.setItem(localeStorageKey, normalizedLocale);
-    setLocaleState(normalizedLocale);
-    window.dispatchEvent(new CustomEvent(localeChangeEvent, { detail: normalizedLocale }));
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(localeStorageKey, normalizedLocale);
+    }
+    currentLocale = normalizedLocale;
+    applyDocumentLocale(normalizedLocale);
+    localeListeners.forEach((cb) => cb());
   }, []);
 
   const translate = useCallback(

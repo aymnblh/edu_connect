@@ -5,12 +5,12 @@ import os
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.core.rls import set_request_rls_context
 from app.core.security import get_password_hash
 from app.db.database import AsyncSessionLocal
-from app.models import User, UserRole
+from app.models import RefreshToken, User, UserRole
 
 
 TERMS_VERSION = "privacy-terms-2026-10-24"
@@ -39,8 +39,10 @@ async def main() -> int:
             existing.role = UserRole.system_admin
             existing.school_id = None
             existing.password_hash = get_password_hash(password)
+            existing.token_version = (existing.token_version or 0) + 1
             existing.terms_accepted_at = existing.terms_accepted_at or datetime.now(timezone.utc)
             existing.terms_version = existing.terms_version or TERMS_VERSION
+            await db.execute(delete(RefreshToken).where(RefreshToken.user_id == existing.id))
             await db.commit()
             print(f"Updated superadmin: {email}")
             return 0

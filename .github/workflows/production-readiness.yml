@@ -20,7 +20,7 @@ jobs:
       DATABASE_URL: postgresql+asyncpg://edu_app:edu_app_password@127.0.0.1:5432/edu_connect_test
       TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/edu_connect_test
       RUN_DB_TESTS: "1"
-      REDIS_URL: redis://127.0.0.1:1/0
+      REDIS_URL: redis://127.0.0.1:6379/0
       PRIVATE_KEY_PATH: tests/.test_keys/private_key.pem
       PUBLIC_KEY_PATH: tests/.test_keys/public_key.pem
       SERVER_FINGERPRINT_SALT: test-fingerprint-salt
@@ -40,6 +40,15 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U postgres -d edu_connect_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -173,6 +182,12 @@ jobs:
       - name: Lint web app
         run: npm run lint
 
+      - name: Test web i18n keys
+        run: npm run test:i18n
+
+      - name: Test web session logic
+        run: npm run test:session
+
       - name: Test workspace role isolation
         run: npm run test:workspace
 
@@ -217,6 +232,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: "3.38.5"
           cache: true
 
       - name: Install dependencies
@@ -256,6 +272,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: "3.38.5"
           cache: true
 
       - name: Install dependencies

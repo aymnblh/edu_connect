@@ -5,6 +5,7 @@ import { Loader2, LogOut, MonitorSmartphone } from 'lucide-react';
 import { api, storeSessionTokens } from '../lib/api';
 import { type Locale, useLocale } from '../lib/i18n';
 import { getCurrentSessionPersistence } from '../lib/workspace';
+import { useConfirm } from './confirmContextValue';
 
 interface Session {
   family_id: string;
@@ -35,6 +36,7 @@ function deviceName(session: Session) {
 
 export default function DevicesModal({ onClose }: { onClose: () => void }) {
   const { t, locale } = useLocale();
+  const { confirm } = useConfirm();
   const queryClient = useQueryClient();
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => closeRef.current?.focus(), []);
@@ -78,7 +80,11 @@ export default function DevicesModal({ onClose }: { onClose: () => void }) {
                 <div className="report-card-muted">{t('devices.since', { date: when(session.created_at, locale) })}</div>
               </div>
               <button type="button" className="btn btn-secondary btn-compact" disabled={revokeOne.isPending}
-                onClick={() => window.confirm(t('devices.revokeConfirm')) && revokeOne.mutate(session.family_id)}>
+                onClick={async () => {
+                  if (await confirm({ message: t('devices.revokeConfirm'), danger: true })) {
+                    revokeOne.mutate(session.family_id);
+                  }
+                }}>
                 <LogOut size={14} /> {t('devices.revoke')}
               </button>
             </div>
@@ -86,7 +92,11 @@ export default function DevicesModal({ onClose }: { onClose: () => void }) {
         </div>
         <p className="report-card-muted">{t('devices.note')}</p>
         <button type="button" className="btn btn-primary btn-full" disabled={revokeOthers.isPending || sessions.length < 2}
-          onClick={() => window.confirm(t('devices.revokeOthersConfirm')) && revokeOthers.mutate()}>
+          onClick={async () => {
+            if (await confirm({ message: t('devices.revokeOthersConfirm'), danger: true })) {
+              revokeOthers.mutate();
+            }
+          }}>
           {revokeOthers.isPending ? <Loader2 size={16} className="spin-icon" /> : <LogOut size={16} />} {t('devices.revokeOthers')}
         </button>
         {revokeOthers.isSuccess && <p className="dashboard-section-copy" role="status">{t('devices.revokedOthers')}</p>}

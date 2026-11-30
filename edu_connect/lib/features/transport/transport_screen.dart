@@ -11,8 +11,6 @@ import '../../core/services/app_secure_storage.dart';
 import '../../core/widgets/shimmer_loading.dart';
 import '../auth/presentation/providers/auth_provider.dart';
 
-const _queueStorageKey = 'driver_offline_events';
-
 /// School transport screen:
 /// - For `driver` / `principal` / `secretary`: today's bus manifest with 1-tap boarding/drop-off,
 ///   offline check-in queue, delay button and forgotten-child safety lock.
@@ -29,6 +27,22 @@ class _TransportScreenState extends ConsumerState<TransportScreen> {
   List<Map<String, dynamic>> _offlineQueue = [];
   late Future<Map<String, dynamic>> _future;
 
+  String _queueKey() {
+    final uid = ref.read(authNotifierProvider).valueOrNull?.id ?? 'anon';
+    return 'driver_offline_events_$uid';
+  }
+
+  bool _shouldQueueError(Object error) {
+    if (error is DioException) {
+      final status = error.response?.statusCode;
+      if (status != null && status >= 400 && status < 500) {
+        return false;
+      }
+      return true;
+    }
+    return false;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -37,7 +51,7 @@ class _TransportScreenState extends ConsumerState<TransportScreen> {
   }
 
   Future<void> _loadQueue() async {
-    final raw = await appSecureStorage.read(key: _queueStorageKey);
+    final raw = await appSecureStorage.read(key: _queueKey());
     if (raw == null || raw.isEmpty) return;
     try {
       final list = (jsonDecode(raw) as List<dynamic>)
@@ -50,7 +64,7 @@ class _TransportScreenState extends ConsumerState<TransportScreen> {
   }
 
   Future<void> _saveQueue(List<Map<String, dynamic>> items) async {
-    await appSecureStorage.write(key: _queueStorageKey, value: jsonEncode(items));
+    await appSecureStorage.write(key: _queueKey(), value: jsonEncode(items));
     if (mounted) setState(() => _offlineQueue = items);
   }
 
@@ -95,8 +109,10 @@ class _TransportScreenState extends ConsumerState<TransportScreen> {
                 .toList(),
           },
         );
-      } catch (_) {
-        remaining.addAll(entry.value);
+      } catch (err) {
+        if (_shouldQueueError(err)) {
+          remaining.addAll(entry.value);
+        }
       }
     }
     await _saveQueue(remaining);
@@ -126,11 +142,20 @@ class _TransportScreenState extends ConsumerState<TransportScreen> {
         },
       );
       _reload();
-    } catch (_) {
-      await _saveQueue([..._offlineQueue, ev]);
-      if (mounted) {
+    } catch (err) {
+      if (_shouldQueueError(err)) {
+        await _saveQueue([..._offlineQueue, ev]);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(_TText.of(context).offlineQueued)),
+          );
+        }
+      } else if (mounted) {
+        final detail = err is DioException && err.response?.data is Map
+            ? (err.response!.data as Map)['detail']?.toString()
+            : null;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_TText.of(context).offlineQueued)),
+          SnackBar(content: Text(detail ?? err.toString())),
         );
       }
     }

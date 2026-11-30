@@ -24,7 +24,7 @@ class DemoBanner extends ConsumerWidget {
           child: SafeArea(
             bottom: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+              padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 4, 6),
               child: Row(
                 children: [
                   Icon(Icons.visibility_outlined,

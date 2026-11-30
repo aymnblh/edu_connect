@@ -317,7 +317,7 @@ def test_marking_absence_notifies_linked_parent_once(monkeypatch):
 
     assert len(calls) == 1
     assert calls[0]["user_id"] == "parent-a"
-    assert calls[0]["type"] == "WARNING"
+    assert calls[0]["type"] == "ATTENDANCE"
 
 
 def test_homework_notification_fanout_targets_only_class_parents(monkeypatch):

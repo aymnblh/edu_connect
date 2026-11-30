@@ -132,7 +132,12 @@ export function normalizeWorkspaceRoles(rawRoles: unknown): WorkspaceRole[] {
 function base64UrlDecode(value: string): string {
   const base64 = value.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(value.length / 4) * 4, '=');
   if (typeof atob === 'function') {
-    return atob(base64);
+    const binary = atob(base64);
+    if (typeof TextDecoder === 'function') {
+      const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+      return new TextDecoder().decode(bytes);
+    }
+    return binary;
   }
   throw new Error('Base64 decoder unavailable.');
 }

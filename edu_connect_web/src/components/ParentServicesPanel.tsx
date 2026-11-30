@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { Bus, Trash2, Utensils } from 'lucide-react';
 import { api } from '../lib/api';
+import { todayInAlgiers } from '../lib/formatters';
 import { useLocale } from '../lib/i18n';
 import { formatDA } from '../lib/money';
 
@@ -68,7 +69,7 @@ interface ParentTransportData {
 }
 
 function todayIso() {
-  return new Date().toISOString().slice(0, 10);
+  return todayInAlgiers();
 }
 
 /** Parent view of the child's canteen registration & published weekly menu. */

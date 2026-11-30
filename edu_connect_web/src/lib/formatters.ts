@@ -6,6 +6,19 @@ export function localeToIntl(locale: Locale): string {
   return 'fr-DZ';
 }
 
+export function todayInAlgiers(): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Africa/Algiers',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
 export function formatDate(value?: string | null, locale: Locale = 'fr'): string {
   if (!value) return '-';
   return new Intl.DateTimeFormat(localeToIntl(locale), {

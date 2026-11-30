@@ -27,6 +27,7 @@ import {
 import { api } from '../../lib/api';
 import { startSchoolImpersonation } from '../../lib/impersonation';
 import { type Locale, useLocale } from '../../lib/i18n';
+import { useConfirm } from '../confirmContextValue';
 import { useWorkspace } from '../../contexts/useWorkspace';
 import type { AddToastFn, AppReadiness, School, SubscriptionPayment } from './types';
 
@@ -131,6 +132,7 @@ export default function SuperAdminSchoolsTab({
   addToast: AddToastFn;
 }) {
   const { t, locale } = useLocale();
+  const { confirm } = useConfirm();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { refreshWorkspace } = useWorkspace();
@@ -676,9 +678,9 @@ export default function SuperAdminSchoolsTab({
                     className={`btn btn-compact ${school.is_active ? 'btn-danger' : 'btn-success'}`}
                     onClick={() => {
                       if (school.is_active) {
-                        if (window.confirm(t('superadmin.confirmSuspend'))) {
-                          suspendSchoolMutation.mutate(school.id);
-                        }
+                        void confirm({ message: t('superadmin.confirmSuspend'), danger: true }).then((ok) => {
+                          if (ok) suspendSchoolMutation.mutate(school.id);
+                        });
                       } else {
                         activateSchoolMutation.mutate(school.id);
                       }
@@ -810,9 +812,9 @@ export default function SuperAdminSchoolsTab({
                     className="btn btn-danger btn-compact"
                     title={t('superadmin.deletePayment')}
                     onClick={() => {
-                      if (window.confirm(t('superadmin.confirmDeletePayment'))) {
-                        deletePaymentMutation.mutate({ schoolId: paymentSchool.id, paymentId: p.id });
-                      }
+                      void confirm({ message: t('superadmin.confirmDeletePayment'), danger: true }).then((ok) => {
+                        if (ok) deletePaymentMutation.mutate({ schoolId: paymentSchool.id, paymentId: p.id });
+                      });
                     }}
                   >
                     <Trash2 size={14} />
@@ -1104,9 +1106,9 @@ export default function SuperAdminSchoolsTab({
                   type="button"
                   className="btn btn-outline btn-compact"
                   onClick={() => {
-                    if (window.confirm(t('superadmin.confirmRevokeSchoolSessions', { school: editSchool.name }))) {
-                      revokeSchoolSessionsMutation.mutate(editSchool.id);
-                    }
+                    void confirm({ message: t('superadmin.confirmRevokeSchoolSessions', { school: editSchool.name }), danger: true }).then((ok) => {
+                      if (ok) revokeSchoolSessionsMutation.mutate(editSchool.id);
+                    });
                   }}
                   disabled={revokeSchoolSessionsMutation.isPending}
                 >

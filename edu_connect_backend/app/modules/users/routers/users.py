@@ -75,15 +75,17 @@ async def register_push_token(
 ):
     from app.utils.push import expected_ntfy_topic, validate_ntfy_topic
 
-    raw_token = payload.push_token or payload.token
-    if not raw_token:
-        raise HTTPException(status_code=422, detail="Missing push token.")
-    topic = validate_ntfy_topic(raw_token)
-    if not topic or topic != expected_ntfy_topic(current_user.id):
-        raise HTTPException(status_code=422, detail="Invalid push topic for this account.")
+    expected = expected_ntfy_topic(current_user.id)
+    raw_token = (payload.push_token or payload.token or "").strip()
+    if not raw_token or raw_token.lower() == "auto":
+        topic = expected
+    else:
+        topic = validate_ntfy_topic(raw_token)
+        if not topic or topic != expected:
+            raise HTTPException(status_code=422, detail="Invalid push topic for this account.")
     current_user.push_token = topic
     await db.commit()
-    return {"status": "ok"}
+    return {"status": "ok", "push_token": topic}
 
 
 @router.post("/me/push-devices")

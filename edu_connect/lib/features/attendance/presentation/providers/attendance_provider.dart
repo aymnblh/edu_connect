@@ -1,14 +1,17 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/models/attendance_model.dart';
 import '../../data/repositories/attendance_repository.dart';
 
 final classAttendanceProvider =
     FutureProvider.family<List<AttendanceModel>, String>((ref, classId) {
+  ref.watch(authNotifierProvider.select((s) => s.valueOrNull?.id));
   return ref.watch(attendanceRepositoryProvider).getClassAttendance(classId);
 });
 
 final studentAttendanceProvider =
     FutureProvider.family<List<AttendanceModel>, (String, String)>((ref, args) {
+  ref.watch(authNotifierProvider.select((s) => s.valueOrNull?.id));
   final (classId, studentId) = args;
   return ref
       .watch(attendanceRepositoryProvider)

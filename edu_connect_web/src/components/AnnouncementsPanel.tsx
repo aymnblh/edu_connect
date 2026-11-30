@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { CalendarDays, Loader2, Megaphone, Trash2 } from 'lucide-react';
 import { api } from '../lib/api';
+import { todayInAlgiers } from '../lib/formatters';
 import { type Locale, useLocale } from '../lib/i18n';
+import { useConfirm } from './confirmContextValue';
 
 type Category = 'announcement' | 'holiday' | 'exam_period' | 'meeting' | 'event';
 
@@ -70,6 +72,7 @@ function errorMessage(error: unknown, fallback: string): string {
 
 export default function AnnouncementsPanel({ scopeKey, canCreate, allowWholeSchool, classes }: AnnouncementsPanelProps) {
   const { t, locale } = useLocale();
+  const { confirm } = useConfirm();
   const queryClient = useQueryClient();
   const queryKey = ['announcements', scopeKey];
   const [form, setForm] = useState(emptyForm);
@@ -84,7 +87,7 @@ export default function AnnouncementsPanel({ scopeKey, canCreate, allowWholeScho
   const classNames = useMemo(() => new Map(classes.map((item) => [item.id, item.name])), [classes]);
 
   const upcoming = useMemo(() => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayInAlgiers();
     return announcements
       .filter((item) => item.starts_on && (item.ends_on ?? item.starts_on) >= today)
       .sort((a, b) => (a.starts_on ?? '').localeCompare(b.starts_on ?? ''))
@@ -344,8 +347,8 @@ export default function AnnouncementsPanel({ scopeKey, canCreate, allowWholeScho
                     type="button"
                     className="btn btn-danger btn-compact"
                     disabled={deleteMutation.isPending}
-                    onClick={() => {
-                      if (window.confirm(t('announcements.deleteConfirm'))) deleteMutation.mutate(item.id);
+                    onClick={async () => {
+                      if (await confirm({ message: t('announcements.deleteConfirm'), danger: true })) deleteMutation.mutate(item.id);
                     }}
                   >
                     <Trash2 size={14} /> {t('common.delete')}

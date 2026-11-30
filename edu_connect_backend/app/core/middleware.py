@@ -9,9 +9,8 @@ from app.core.security import decode_token
 from app.core.rls import set_request_rls_context
 from app.core.security_alerts import record_security_response_if_needed
 from app.db.database import AsyncSessionLocal
-from app.models import AuditEvent, User
+from app.models import AuditEvent, School
 from sqlalchemy import select
-from sqlalchemy.orm import selectinload
 from app.core.context import system_admin_context, tenant_id_context
 from app.modules.demo.access import DEMO_READ_ONLY_MESSAGE, DEMO_WRITE_ALLOWLIST
 
@@ -176,26 +175,25 @@ class SchoolActivationMiddleware(BaseHTTPMiddleware):
         if payload.get("impersonator_role") == "system_admin":
             return await call_next(request)
 
-        user_id = payload.get("sub")
-        if user_id:
+        school_id = payload.get("school_id")
+        if school_id and payload.get("role") != "system_admin":
             async with AsyncSessionLocal() as db:
                 await set_request_rls_context(
                     db,
-                    school_id=payload.get("school_id"),
-                    is_system_admin=payload.get("role") == "system_admin",
+                    school_id=school_id,
+                    is_system_admin=False,
                 )
-                stmt   = select(User).options(selectinload(User.school)).where(User.id == user_id)
-                result = await db.execute(stmt)
-                user   = result.scalar_one_or_none()
+                stmt = select(School.is_active, School.subscription_expires_at).where(School.id == school_id)
+                row = (await db.execute(stmt)).one_or_none()
 
-                if user and user.school:
-                    if not user.school.is_active:
+                if row is not None:
+                    is_active, exp = row
+                    if not is_active:
                         return Response(
                             content='{"detail": {"code": "school_inactive", "message": "Votre établissement est en attente d\'activation."}}',
                             status_code=403,
                             media_type="application/json",
                         )
-                    exp = user.school.subscription_expires_at
                     if exp and exp < datetime.now(timezone.utc):
                         return Response(
                             content='{"detail": {"code": "subscription_expired", "message": "L\'abonnement de votre établissement a expiré."}}',
@@ -297,26 +295,51 @@ class RoleScopeMiddleware(BaseHTTPMiddleware):
 # Backwards-compatible name (the nurse was the first single-purpose account).
 NurseScopeMiddleware = RoleScopeMiddleware
 
+class _PayloadTooLargeError(Exception):
+    pass
+
+
 class RequestBodySizeLimitMiddleware(BaseHTTPMiddleware):
     """Reject oversized HTTP request bodies early (Layer 7 DoS protection)."""
 
     _DEFAULT_MAX_BYTES = 1 * 1024 * 1024  # 1 MiB for JSON / form payloads
 
+    def _max_bytes_for_request(self, request: Request) -> int:
+        content_type = (request.headers.get("content-type") or "").lower()
+        if content_type.startswith("multipart/form-data"):
+            return settings.media_max_upload_bytes + (1 * 1024 * 1024)
+        return self._DEFAULT_MAX_BYTES
+
     async def dispatch(self, request: Request, call_next):
+        max_bytes = self._max_bytes_for_request(request)
         content_length = request.headers.get("content-length")
         if content_length:
             try:
                 size = int(content_length)
             except ValueError:
                 return JSONResponse({"detail": "Invalid Content-Length header."}, status_code=400)
-            content_type = (request.headers.get("content-type") or "").lower()
-            if content_type.startswith("multipart/form-data"):
-                max_bytes = settings.media_max_upload_bytes + (1 * 1024 * 1024)
-            else:
-                max_bytes = self._DEFAULT_MAX_BYTES
             if size > max_bytes:
                 return JSONResponse({"detail": "Request payload too large."}, status_code=413)
-        return await call_next(request)
+
+        orig_receive = getattr(request, "_receive", None)
+        if callable(orig_receive):
+            seen_bytes = 0
+
+            async def limited_receive():
+                nonlocal seen_bytes
+                message = await orig_receive()
+                if message.get("type") == "http.request":
+                    seen_bytes += len(message.get("body", b""))
+                    if seen_bytes > max_bytes:
+                        raise _PayloadTooLargeError()
+                return message
+
+            request._receive = limited_receive
+
+        try:
+            return await call_next(request)
+        except _PayloadTooLargeError:
+            return JSONResponse({"detail": "Request payload too large."}, status_code=413)
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):

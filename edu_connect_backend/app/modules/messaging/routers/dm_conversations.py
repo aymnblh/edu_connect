@@ -16,7 +16,7 @@ from app.core.middleware import role_may_call
 from app.core.rate_limit import check_rate_limit
 from app.core.rls import set_request_rls_context
 from app.core.security import decode_token, get_current_user, session_rejection
-from app.db.database import get_db
+from app.db.database import get_db, ws_db_session
 from app.models import (
     Class,
     ClassMember,
@@ -123,7 +123,7 @@ async def create_bulk_direct_conversations(
     sender, so parents never see each other's replies or message history.
     """
     if not current_user.school_id and current_user.role != UserRole.system_admin:
-        raise HTTPException(status_code=400, detail="Utilisateur non assignÃ© Ã  un Ã©tablissement.")
+        raise HTTPException(status_code=400, detail="Utilisateur non assigné à un établissement.")
 
     content = req.initial_message.strip()
     if not content:
@@ -300,6 +300,8 @@ async def broadcast_to_class_parents(
 
 @router.get("/conversations", response_model=list[ConversationOut])
 async def list_my_conversations(
+    limit: int = 100,
+    offset: int = 0,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -307,6 +309,8 @@ async def list_my_conversations(
     Return all conversations the current user participates in,
     ordered by latest message. Includes unread count and last message preview.
     """
+    safe_limit = max(1, min(limit, 300))
+    safe_offset = max(0, offset)
     stmt = (
         select(Conversation)
         .join(ConversationParticipant, ConversationParticipant.conversation_id == Conversation.id)
@@ -320,6 +324,8 @@ async def list_my_conversations(
             selectinload(Conversation.messages)
         )
         .order_by(Conversation.created_at.desc())
+        .limit(safe_limit)
+        .offset(safe_offset)
     )
 
     result = await db.execute(stmt)
@@ -330,10 +336,14 @@ async def list_my_conversations(
 @router.get("/conversations/{conversation_id}/messages", response_model=list[DirectMessageOut])
 async def get_conversation_messages(
     conversation_id: str,
+    limit: int = 200,
+    offset: int = 0,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Return all messages in a conversation (paginated in future)."""
+    """Return messages in a conversation (paginated)."""
+    safe_limit = max(1, min(limit, 500))
+    safe_offset = max(0, offset)
     conv = await _assert_participant(current_user, conversation_id, db)
 
     result = await db.execute(
@@ -343,6 +353,8 @@ async def get_conversation_messages(
             DirectMessage.conversation_id == conversation_id,
         )
         .order_by(DirectMessage.created_at.asc())
+        .limit(safe_limit)
+        .offset(safe_offset)
     )
     return result.scalars().all()
 
@@ -428,7 +440,6 @@ async def mark_conversation_read(
 async def dm_websocket(
     conversation_id: str,
     websocket: WebSocket,
-    db: AsyncSession = Depends(get_db),
 ):
     """
     Real-time WebSocket for a DM conversation room.
@@ -451,107 +462,44 @@ async def dm_websocket(
         uid = payload.get("sub")
         if not uid or not role_may_call(payload.get("role"), websocket.url.path):
             raise ValueError("Unauthorized WebSocket role or subject")
-        await set_request_rls_context(
-            db,
-            school_id=payload.get("school_id"),
-            is_system_admin=payload.get("role") == "system_admin",
-        )
     except Exception:
         await websocket.close(code=1008)
         return
 
-    user_stmt = select(User).options(selectinload(User.school)).where(User.id == uid)
-    if payload.get("role") != "system_admin":
-        user_stmt = user_stmt.where(User.school_id == payload.get("school_id"))
-    user_res = await db.execute(user_stmt)
-    sender = user_res.scalar_one_or_none()
-    if not sender:
-        await websocket.close(code=1008)
-        return
-    if sender.role.value != payload.get("role") or session_rejection(sender, payload):
-        await websocket.close(code=1008)
-        return
-    try:
-        assert_school_is_active(sender)
-    except HTTPException:
-        await websocket.close(code=1008)
-        return
-
-    try:
-        conv = await _assert_participant(sender, conversation_id, db)
-    except HTTPException:
-        await websocket.close(code=1008)
-        return
+    async with ws_db_session(
+        school_id=payload.get("school_id"),
+        is_system_admin=payload.get("role") == "system_admin",
+    ) as db:
+        user_stmt = select(User).options(selectinload(User.school)).where(User.id == uid)
+        if payload.get("role") != "system_admin":
+            user_stmt = user_stmt.where(User.school_id == payload.get("school_id"))
+        sender = (await db.execute(user_stmt)).scalar_one_or_none()
+        if not sender or sender.role.value != payload.get("role") or session_rejection(sender, payload):
+            await websocket.close(code=1008)
+            return
+        try:
+            assert_school_is_active(sender)
+            await _assert_participant(sender, conversation_id, db)
+        except HTTPException:
+            await websocket.close(code=1008)
+            return
 
     room_key = manager.conv_room(conversation_id)
     await manager.connect(websocket, room_key)
     try:
         while True:
             data = await websocket.receive_json()
-            if is_read_only_demo_user(sender):
-                await websocket.send_json({"error": DEMO_READ_ONLY_MESSAGE})
+            if not isinstance(data, dict):
                 continue
 
-            # Reuse only the token authenticated in the first frame. A client
-            # cannot switch identity by sending a second token later.
-            data["token"] = token
-
-            # Authenticate via JWT in the WS message
-            token = data.get("token", "")
             try:
-                payload = decode_token(token)
+                payload = decode_token(token or "")
                 uid = payload.get("sub")
                 if not uid:
                     raise ValueError("No sub in token")
-                await set_request_rls_context(
-                    db,
-                    school_id=payload.get("school_id"),
-                    is_system_admin=payload.get("role") == "system_admin",
-                )
             except Exception:
-                await websocket.send_json({"error": "Non autorisé"})
-                continue
-
-            # Resolve user
-            user_stmt = select(User).options(selectinload(User.school)).where(User.id == uid)
-            if payload.get("role") != "system_admin":
-                user_stmt = user_stmt.where(User.school_id == payload.get("school_id"))
-            user_res = await db.execute(user_stmt)
-            sender = user_res.scalar_one_or_none()
-            if not sender:
-                await websocket.send_json({"error": "Utilisateur introuvable"})
-                continue
-            if session_rejection(sender, payload):
                 await websocket.close(code=1008)
                 return
-            try:
-                assert_school_is_active(sender)
-            except HTTPException as exc:
-                await websocket.send_json({"error": exc.detail})
-                continue
-
-            # Check participation
-            conv_res = await db.execute(
-                select(Conversation).where(
-                    Conversation.school_id == sender.school_id,
-                    Conversation.id == conversation_id,
-                )
-            )
-            conv = conv_res.scalar_one_or_none()
-            if not conv:
-                await websocket.send_json({"error": "Conversation introuvable"})
-                continue
-
-            part_res = await db.execute(
-                select(ConversationParticipant).where(
-                    ConversationParticipant.school_id == conv.school_id,
-                    ConversationParticipant.conversation_id == conversation_id,
-                    ConversationParticipant.user_id == uid,
-                )
-            )
-            if not part_res.scalar_one_or_none():
-                await websocket.send_json({"error": "Accès refusé à cette conversation"})
-                continue
 
             content = str(data.get("content", "")).strip()
             if not content:
@@ -560,22 +508,64 @@ async def dm_websocket(
                 await websocket.send_json({"error": "Message trop long."})
                 continue
 
-            try:
-                await _assert_can_send_message(conv, sender, db)
-                await check_rate_limit(f"dm_send:{sender.id}", limit=60, window_seconds=60)
-            except HTTPException as exc:
-                await websocket.send_json({"error": exc.detail})
-                continue
+            async with ws_db_session(
+                school_id=payload.get("school_id"),
+                is_system_admin=payload.get("role") == "system_admin",
+            ) as db:
+                user_stmt = select(User).options(selectinload(User.school)).where(User.id == uid)
+                if payload.get("role") != "system_admin":
+                    user_stmt = user_stmt.where(User.school_id == payload.get("school_id"))
+                sender = (await db.execute(user_stmt)).scalar_one_or_none()
+                if not sender or session_rejection(sender, payload):
+                    await websocket.close(code=1008)
+                    return
+                if is_read_only_demo_user(sender):
+                    await websocket.send_json({"error": DEMO_READ_ONLY_MESSAGE})
+                    continue
+                try:
+                    assert_school_is_active(sender)
+                except HTTPException as exc:
+                    await websocket.send_json({"error": exc.detail})
+                    continue
 
-            msg = DirectMessage(
-                school_id=conv.school_id,
-                conversation_id=conversation_id,
-                sender_id=sender.id,
-                sender_name=sender.full_name,
-                content=content,
-            )
-            db.add(msg)
-            if isinstance(db, AsyncSession):
+                conv = (
+                    await db.execute(
+                        select(Conversation).where(
+                            Conversation.school_id == sender.school_id,
+                            Conversation.id == conversation_id,
+                        )
+                    )
+                ).scalar_one_or_none()
+                if not conv:
+                    await websocket.send_json({"error": "Conversation introuvable"})
+                    continue
+
+                part_res = await db.execute(
+                    select(ConversationParticipant).where(
+                        ConversationParticipant.school_id == conv.school_id,
+                        ConversationParticipant.conversation_id == conversation_id,
+                        ConversationParticipant.user_id == uid,
+                    )
+                )
+                if not part_res.scalar_one_or_none():
+                    await websocket.send_json({"error": "Accès refusé à cette conversation"})
+                    continue
+
+                try:
+                    await _assert_can_send_message(conv, sender, db)
+                    await check_rate_limit(f"dm_send:{sender.id}", limit=60, window_seconds=60)
+                except HTTPException as exc:
+                    await websocket.send_json({"error": exc.detail})
+                    continue
+
+                msg = DirectMessage(
+                    school_id=conv.school_id,
+                    conversation_id=conversation_id,
+                    sender_id=sender.id,
+                    sender_name=sender.full_name,
+                    content=content,
+                )
+                db.add(msg)
                 part_ids_res = await db.execute(
                     select(ConversationParticipant.user_id).where(
                         ConversationParticipant.school_id == conv.school_id,
@@ -590,18 +580,21 @@ async def dm_websocket(
                     recipient_ids=list(part_ids_res.scalars().all()),
                     content=content,
                 )
-            await db.commit()
-            await db.refresh(msg)
+                await db.commit()
+                await db.refresh(msg)
 
-            out = {
-                "id": msg.id,
-                "conversation_id": msg.conversation_id,
-                "sender_id": msg.sender_id,
-                "sender_name": msg.sender_name,
-                "content": msg.content,
-                "created_at": msg.created_at.isoformat(),
-            }
+                out = {
+                    "id": msg.id,
+                    "conversation_id": msg.conversation_id,
+                    "sender_id": msg.sender_id,
+                    "sender_name": msg.sender_name,
+                    "content": msg.content,
+                    "created_at": msg.created_at.isoformat(),
+                }
+
             await manager.broadcast(room_key, out)
 
     except WebSocketDisconnect:
+        pass
+    finally:
         manager.disconnect(websocket, room_key)

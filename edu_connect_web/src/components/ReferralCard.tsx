@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Check, Copy, Gift } from 'lucide-react';
 import { api } from '../lib/api';
 import { useLocale } from '../lib/i18n';
+import { useConfirm } from './confirmContextValue';
 
 interface Referral {
   code: string;
@@ -13,6 +14,7 @@ interface Referral {
 /** "Recommend WaselEdu to another school": the code, a link to share, and who joined. */
 export default function ReferralCard() {
   const { t } = useLocale();
+  const { prompt } = useConfirm();
   const [copied, setCopied] = useState(false);
   const referral = useQuery<Referral>({
     queryKey: ['referral'],
@@ -26,7 +28,14 @@ export default function ReferralCard() {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2500);
     } catch {
-      window.prompt(t('referral.copyPrompt'), link);
+      await prompt({
+        title: t('referral.copyLink'),
+        message: t('referral.copyPrompt'),
+        promptLabel: t('referral.copyLink'),
+        defaultValue: link,
+        readOnly: true,
+        confirmLabel: t('common.close'),
+      });
     }
   };
 

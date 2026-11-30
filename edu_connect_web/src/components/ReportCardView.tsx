@@ -1,6 +1,7 @@
 import { Award, Printer } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useSchoolBranding } from '../lib/branding';
+import { localeToIntl } from '../lib/formatters';
 import { useLocale } from '../lib/i18n';
 
 export interface ReportCardSubject {
@@ -32,7 +33,7 @@ export interface ReportCardData {
 }
 
 function verifyUrl(code: string) {
-  return `${window.location.origin}/verify/${code}`;
+  return `${window.location.origin}/verify/${encodeURIComponent(code)}`;
 }
 
 function score(value: number | null | undefined) {
@@ -46,7 +47,7 @@ type ReportCardViewProps = {
 };
 
 export default function ReportCardView({ data, publishedAt, draft = false }: ReportCardViewProps) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const logo = useSchoolBranding().data?.logo;
 
   return (
@@ -129,7 +130,7 @@ export default function ReportCardView({ data, publishedAt, draft = false }: Rep
         <footer className="report-card-footer">
           {publishedAt && (
             <span className="report-card-muted">
-              {t('reportCards.publishedOn', { date: new Date(publishedAt).toLocaleDateString() })}
+              {t('reportCards.publishedOn', { date: new Date(publishedAt).toLocaleDateString(localeToIntl(locale)) })}
             </span>
           )}
           {data.verify_code && !draft && (

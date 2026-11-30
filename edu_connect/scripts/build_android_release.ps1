@@ -29,7 +29,8 @@ if ((Get-Content "android/key.properties" -Raw) -match "REPLACE_WITH_") {
 Write-Host "[INFO] Using Dart defines: $DartDefineFile"
 flutter pub get
 dart run tool/validate_mobile_config.dart $DartDefineFile
-flutter analyze
+flutter analyze --no-pub
+flutter test --no-pub
 flutter build appbundle --release --no-pub --obfuscate --split-debug-info=build/debug-info --dart-define-from-file="$DartDefineFile"
 
 if (!(Test-Path $AabPath)) {

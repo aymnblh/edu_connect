@@ -4,6 +4,7 @@ import { Archive, CalendarDays, GraduationCap, Loader2, Plus, RotateCcw, Sparkle
 import { api } from '../../lib/api';
 import { formatDate, getApiErrorMessage } from '../../lib/formatters';
 import { useLocale } from '../../lib/i18n';
+import { useConfirm } from '../confirmContextValue';
 import type {
   AddToastFn,
   ClassCourseAssignment,
@@ -36,6 +37,7 @@ export default function DirectorClassesTab({
   addToast,
 }: DirectorClassesTabProps) {
   const { t, locale } = useLocale();
+  const { confirm } = useConfirm();
   const queryClient = useQueryClient();
   const [classForm, setClassForm] = useState({ name: '', subject: '' });
   const [courseName, setCourseName] = useState('');
@@ -252,8 +254,9 @@ export default function DirectorClassesTab({
 
   const handleStartNextAcademicYear = () => {
     const nextLabel = `${nextAcademicStartYear}-${nextAcademicStartYear + 1}`;
-    if (!window.confirm(t('director.semesters.startNextConfirm', { year: nextLabel }))) return;
-    startAcademicYearMutation.mutate(nextAcademicStartYear);
+    void confirm({ message: t('director.semesters.startNextConfirm', { year: nextLabel }) }).then((ok) => {
+      if (ok) startAcademicYearMutation.mutate(nextAcademicStartYear);
+    });
   };
 
   const handleClassSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -408,9 +411,9 @@ export default function DirectorClassesTab({
                           className="btn btn-secondary btn-compact"
                           disabled={archiveClassMutation.isPending}
                           onClick={() => {
-                            if (window.confirm(t('director.classes.archiveConfirm', { name: schoolClass.name }))) {
-                              archiveClassMutation.mutate(schoolClass);
-                            }
+                            void confirm({ message: t('director.classes.archiveConfirm', { name: schoolClass.name }), danger: true }).then((ok) => {
+                              if (ok) archiveClassMutation.mutate(schoolClass);
+                            });
                           }}
                         >
                           <Archive size={14} /> {t('director.classes.archive')}

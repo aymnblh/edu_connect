@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
 import { Fingerprint, Loader2, Lock, ShieldAlert } from 'lucide-react';
+import { logoutSession } from '../lib/api';
 import {
   disableBiometricLock,
   enrollBiometricLock,
@@ -15,6 +17,7 @@ import { decodeJwtPayload, readWorkspaceSessionItem } from '../lib/workspace';
 
 export default function BiometricLockModal({ onClose }: { onClose: () => void }) {
   const { t } = useLocale();
+  const navigate = useNavigate();
   const closeRef = useRef<HTMLButtonElement>(null);
 
   const user = (() => {
@@ -92,11 +95,19 @@ export default function BiometricLockModal({ onClose }: { onClose: () => void })
     }
   };
 
-  const handleForceDisable = () => {
-    disableBiometricLock();
-    setEnabled(false);
-    setCanForceDisable(false);
-    setError('');
+  const handleSignOutToReset = async () => {
+    setBusy(true);
+    try {
+      await logoutSession();
+      disableBiometricLock();
+      setEnabled(false);
+      setCanForceDisable(false);
+      setError('');
+      onClose();
+      navigate('/login', { replace: true });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleLockNow = () => {
@@ -140,8 +151,8 @@ export default function BiometricLockModal({ onClose }: { onClose: () => void })
               {t('biometric.disableButton')}
             </button>
             {canForceDisable && (
-              <button type="button" className="btn btn-secondary btn-full" onClick={handleForceDisable} disabled={busy}>
-                {t('biometric.forceDisableButton')}
+              <button type="button" className="btn btn-secondary btn-full" onClick={() => void handleSignOutToReset()} disabled={busy}>
+                {t('biometric.switchAccount')}
               </button>
             )}
           </>

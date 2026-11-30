@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -31,8 +32,11 @@ from app.modules.demo import refresh as demo_refresh
 from app.modules.demo.access import DEMO_ROLE_ACCOUNTS, is_read_only_demo_user
 from app.models import User, RefreshToken, UserRole
 from app.core.security import (
-    verify_password, 
-    get_password_hash, 
+    _DUMMY_BCRYPT_HASH,
+    verify_password,
+    verify_password_async,
+    get_password_hash,
+    get_password_hash_async,
     create_access_token_for_user,
     create_refresh_token,
     get_current_user,
@@ -45,6 +49,22 @@ from app.core.config import settings
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 TERMS_VERSION = "privacy-terms-2026-10-24"
+
+
+async def _verify_pw(plain_password: str, hashed_password: str) -> bool:
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return verify_password(plain_password, hashed_password)
+    return await asyncio.to_thread(verify_password, plain_password, hashed_password)
+
+
+async def _hash_pw(password: str) -> str:
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return get_password_hash(password)
+    return await asyncio.to_thread(get_password_hash, password)
 
 def require_terms_accepted(accepted: bool):
     if not accepted:
@@ -196,16 +216,17 @@ async def login(
     db: AsyncSession = Depends(get_db),
 ):
     ip_address = getattr(request.state, "ip_address", "unknown")
-    email = str(req.email).lower()
+    email = str(req.email).strip().lower()
     await check_rate_limit(f"login:ip:{ip_address}", limit=30, window_seconds=300)
     await check_rate_limit(f"login:email:{rate_key_part(email)}", limit=15, window_seconds=300)
     await check_rate_limit(f"login:{ip_address}:{email}", limit=10, window_seconds=300)
 
     await set_auth_lookup_email(db, email)
-    result = await db.execute(select(User).where(User.email == req.email))
+    result = await db.execute(select(User).where(func.lower(User.email) == email))
     user = result.scalar_one_or_none()
 
     if not user:
+        await verify_password_async(req.password, _DUMMY_BCRYPT_HASH)
         await _audit_auth(
             db,
             request,
@@ -254,7 +275,7 @@ async def login(
             detail={"code": "password_setup_required", "message": "Veuillez définir votre mot de passe pour continuer."}
         )
 
-    if not verify_password(req.password, user.password_hash):
+    if not await _verify_pw(req.password, user.password_hash):
         await _audit_auth(
             db,
             request,
@@ -409,10 +430,11 @@ async def set_password(
         window_seconds=900,
     )
 
+    normalized_email = str(req.email).strip().lower()
     await set_auth_invite_code(db, req.invite_code)
     result = await db.execute(
         select(User).where(
-            User.email == req.email,
+            func.lower(User.email) == normalized_email,
             User.invite_code == req.invite_code,
             User.password_hash.is_(None),
         )
@@ -438,7 +460,7 @@ async def set_password(
     )
 
     # Set password
-    user.password_hash = get_password_hash(req.password)
+    user.password_hash = await _hash_pw(req.password)
     user.invite_code = None
     user.invite_expires_at = None
     mark_terms_accepted(user)
@@ -715,8 +737,9 @@ async def register_parent_code(
     await limit_code_lookup("register_parent_code", ip_address, code=req.code, student_id=req.student_id)
     
     # Verify Email is not taken
-    await set_auth_lookup_email(db, str(req.email).lower())
-    exist_res = await db.execute(select(User).where(User.email == req.email))
+    normalized_email = str(req.email).strip().lower()
+    await set_auth_lookup_email(db, normalized_email)
+    exist_res = await db.execute(select(User).where(func.lower(User.email) == normalized_email))
     if exist_res.scalar_one_or_none():
         raise HTTPException(status_code=409, detail="Cet email est déjà utilisé.")
         
@@ -732,6 +755,7 @@ async def register_parent_code(
                 PendingLink.status == "pending",
                 PendingLink.revoked_at.is_(None),
             )
+            .with_for_update()
         )
         pending_link = link_res.scalar_one_or_none()
         if not pending_link or pending_link.expires_at < datetime.now(timezone.utc):
@@ -756,6 +780,7 @@ async def register_parent_code(
                 Student.linking_pin == req.pin,
                 Student.archived_at.is_(None),
             )
+            .with_for_update()
         )
         student = student_res.scalar_one_or_none()
         if not student:
@@ -782,10 +807,10 @@ async def register_parent_code(
     # Create Parent User
     new_user = User(
         id=str(uuid.uuid4()),
-        email=req.email,
+        email=normalized_email,
         full_name=req.full_name,
         role=UserRole.parent,
-        password_hash=get_password_hash(req.password),
+        password_hash=await _hash_pw(req.password),
         school_id=school_id,
         terms_accepted_at=datetime.now(timezone.utc),
         terms_version=TERMS_VERSION,
@@ -877,11 +902,13 @@ async def _complete_staff_invite_code(
 
     await set_request_rls_context(db, school_id=user.school_id)
         
-    # Update user password and clear invite code
-    user.password_hash = get_password_hash(req.password)
+    # Update user password, clear invite code, and revoke any prior sessions.
+    user.password_hash = await _hash_pw(req.password)
     user.invite_code = None
     user.invite_expires_at = None
+    user.token_version = (user.token_version or 0) + 1
     mark_terms_accepted(user)
+    await db.execute(delete(RefreshToken).where(RefreshToken.user_id == user.id))
     
     await db.commit()
     
@@ -953,14 +980,14 @@ async def change_password(
 ):
     """Change the signed-in user's password and sign out every other session."""
     await check_rate_limit(f"change_password:{current_user.id}", limit=5, window_seconds=900)
-    if not verify_password(req.current_password, current_user.password_hash):
+    if not await _verify_pw(req.current_password, current_user.password_hash):
         await _audit_auth(db, request, action="auth.password_change_failed", user=current_user, status_code=400)
         await db.commit()
         raise HTTPException(status_code=400, detail="Mot de passe actuel incorrect.")
-    if verify_password(req.new_password, current_user.password_hash):
+    if await _verify_pw(req.new_password, current_user.password_hash):
         raise HTTPException(status_code=400, detail="Le nouveau mot de passe doit etre different de l'actuel.")
 
-    current_user.password_hash = get_password_hash(req.new_password)
+    current_user.password_hash = await _hash_pw(req.new_password)
     tokens = await _restart_sessions(db, request, response, current_user, remember_device=req.remember_device)
     await _audit_auth(db, request, action="auth.password_changed", user=current_user)
     await db.commit()

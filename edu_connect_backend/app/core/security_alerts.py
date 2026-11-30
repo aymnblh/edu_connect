@@ -28,10 +28,26 @@ def _redis_available_for_attempt() -> bool:
     return (time.monotonic() - _redis_failed_at) >= _redis_retry_after_seconds
 
 
+_REDIS_ALERT_INCR_LUA = """
+local current = redis.call("INCR", KEYS[1])
+if current == 1 then
+    redis.call("EXPIRE", KEYS[1], ARGV[1])
+elseif redis.call("TTL", KEYS[1]) == -1 then
+    redis.call("EXPIRE", KEYS[1], ARGV[1])
+end
+return current
+"""
+
+
 def _get_redis_client() -> redis.Redis:
     global _redis_client
     if _redis_client is None:
-        _redis_client = redis.from_url(settings.redis_url, decode_responses=True)
+        _redis_client = redis.from_url(
+            settings.redis_url,
+            decode_responses=True,
+            socket_connect_timeout=2.0,
+            socket_timeout=2.0,
+        )
     return _redis_client
 
 
@@ -79,9 +95,7 @@ async def _increment_and_check_alert(bucket_key: str) -> tuple[int, bool]:
     if settings.app_env.lower() not in {"test", "testing"} and _redis_available_for_attempt():
         try:
             client = _get_redis_client()
-            count = await client.incr(bucket_key)
-            if count == 1:
-                await client.expire(bucket_key, window_seconds)
+            count = int(await client.eval(_REDIS_ALERT_INCR_LUA, 1, bucket_key, window_seconds))
             if count < threshold:
                 return count, False
             cooldown_started = await client.set(cooldown_key, "1", ex=cooldown_seconds, nx=True)

@@ -27,7 +27,7 @@ class School(Base):
     
     tenant_config: Mapped[dict] = mapped_column(
         JSONB, 
-        default={"max_parents_per_student": 2, "offline_scope": "current_trimester"},
+        default=lambda: {"max_parents_per_student": 2, "offline_scope": "current_trimester"},
         server_default='{"max_parents_per_student": 2, "offline_scope": "current_trimester"}'
     )
 

@@ -1,82 +1,32 @@
 """Staff, parent access, and teacher-import admin endpoints."""
 import csv
 import io
-import secrets
-import string
 import uuid
-from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
-from pydantic import BaseModel, EmailStr
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.access import DIRECTOR_MANAGED_ROLES, INVITABLE_STAFF_ROLES
+from app.core.access import INVITABLE_STAFF_ROLES
 from app.core.audit import record_audit_event
 from app.core.config import settings
+from app.core.malware_scan import scan_upload
 from app.core.rls import set_auth_lookup_email
-from app.core.security import get_current_user, get_password_hash
+from app.core.security import get_current_user
 from app.db.database import get_db
-from app.models import (
-    Attendance,
-    AttendanceStatus,
-    Class,
-    ClassMember,
-    Course,
-    Grade,
-    PendingLink,
-    RefreshToken,
-    School,
-    Semester,
-    Student,
-    StudentParent,
-    User,
-    UserRole,
-)
-from app.modules.academics.averages import (
-    grade_score_on_twenty,
-    load_grade_coefficients,
-    weighted_averages_by_group,
-)
-from app.modules.schools.calendar import ALGERIA_TZ, algerian_trimesters
-from app.modules.schools.insights import (
-    AVERAGE_DROP,
-    LATES_30D,
-    LOW_AVERAGE,
-    UNJUSTIFIED_ABSENCES_30D,
-    AttendanceFact,
-    attendance_weeks,
-    class_attendance,
-    students_at_risk,
-    week_start,
-)
-from app.schemas import (
-    AnalyticsOverview,
-    ClassPerformance,
-    CourseCreate,
-    CourseOut,
-    ParentLinkAuditOut,
-    SchoolCreate,
-    SchoolOut,
-    SemesterOut,
-    SemesterUpdate,
-    StudentAdminOut,
-    StudentRegeneratePin,
-    TokenGenerationRequest,
-)
-from app.utils.notifications import create_notification
+from app.models import RefreshToken, User, UserRole
 
 from .admin_shared import (
     CreateStaffRequest,
     CreateTeacherRequest,
+    StaffListItemOut,
     TEACHER_IMPORT_MAX_ROWS,
     UserSimpleOut,
     _EmailCheck,
     _create_invited_staff_user,
     _email_from_csv_row,
     _get_manageable_staff,
-    _normalized_csv_row,
     _revoke_user_access,
     _student_name_from_csv_row,
     generate_invite_code,
@@ -261,7 +211,7 @@ async def reset_parent_access(
     return parent
 
 
-@router.get("/staff", response_model=list[UserSimpleOut])
+@router.get("/staff", response_model=list[StaffListItemOut])
 async def list_staff(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -280,7 +230,17 @@ async def list_staff(
         )
         .order_by(User.role.asc(), User.full_name.asc())
     )
-    return result.scalars().all()
+    return [
+        StaffListItemOut(
+            id=member.id,
+            email=member.email,
+            full_name=member.full_name,
+            role=member.role.value if hasattr(member.role, "value") else str(member.role),
+            has_pending_invite=bool(member.invite_code),
+            deactivated_at=member.deactivated_at,
+        )
+        for member in result.scalars().all()
+    ]
 
 
 @router.post("/import/teachers")
@@ -304,6 +264,7 @@ async def import_teachers(
     content = await file.read(settings.media_max_upload_bytes + 1)
     if len(content) > settings.media_max_upload_bytes:
         raise HTTPException(status_code=413, detail="CSV file is too large.")
+    await scan_upload(content, filename=file.filename, content_type=file.content_type or "text/csv")
     decoded = content.decode("utf-8-sig", errors="replace")
     try:
         dialect = csv.Sniffer().sniff(decoded[:4096], delimiters=",;\t")

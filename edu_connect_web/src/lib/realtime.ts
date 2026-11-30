@@ -1,8 +1,0 @@
-import { api } from './api';
-export function buildClassWebSocketUrl(classId: string): string {
-  const base = api.defaults.baseURL || window.location.origin;
-  const url = new URL(base, window.location.origin);
-  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-  url.pathname = `/classes/${classId}/ws`;
-  return url.toString();
-}

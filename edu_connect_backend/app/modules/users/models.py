@@ -64,7 +64,7 @@ class User(Base):
         primaryjoin="User.id == StudentParent.parent_id",
         secondaryjoin="Student.id == StudentParent.student_id",
         back_populates="parents",
-        lazy="selectin"
+        lazy="noload",
     )
 
 class Student(Base):

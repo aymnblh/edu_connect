@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { History, KeyRound, Loader2, LogOut, UserPlus, UserX } from 'lucide-react';
+import { useConfirm } from '../confirmContextValue';
 import SchoolBrandingCard from '../SchoolBrandingCard';
 import TeacherImport from '../TeacherImport';
 import { api } from '../../lib/api';
@@ -37,6 +38,7 @@ export default function DirectorTeamTab({
   onOpenTeacherHistory,
 }: DirectorTeamTabProps) {
   const { t } = useLocale();
+  const { confirm } = useConfirm();
   const queryClient = useQueryClient();
   const [staffForm, setStaffForm] = useState({
     full_name: '',
@@ -89,13 +91,13 @@ export default function DirectorTeamTab({
     onError: (error) => addToast(getApiErrorMessage(error), 'error'),
   });
 
-  const resetStaffAccess = (member: StaffMember) => {
-    if (!window.confirm(t('director.team.resetAccessConfirm', { name: member.full_name }))) return;
+  const resetStaffAccess = async (member: StaffMember) => {
+    if (!(await confirm({ message: t('director.team.resetAccessConfirm', { name: member.full_name }), danger: true }))) return;
     resetStaffAccessMutation.mutate(member);
   };
 
-  const deactivateStaff = (member: StaffMember) => {
-    if (!window.confirm(t('director.team.deactivateConfirm', { name: member.full_name }))) return;
+  const deactivateStaff = async (member: StaffMember) => {
+    if (!(await confirm({ message: t('director.team.deactivateConfirm', { name: member.full_name }), danger: true }))) return;
     deactivateStaffMutation.mutate(member);
   };
 
@@ -208,7 +210,7 @@ export default function DirectorTeamTab({
                   <td>
                     {member.deactivated_at ? (
                       <span className="status-badge status-badge--danger">{t('director.team.deactivated')}</span>
-                    ) : member.invite_code ? (
+                    ) : (member.has_pending_invite ?? Boolean(member.invite_code)) ? (
                       <span className="status-badge status-badge--warning">{t('director.team.pendingActivation')}</span>
                     ) : (
                       <span className="status-badge status-badge--active">{t('director.team.activeAccount')}</span>
@@ -245,7 +247,7 @@ export default function DirectorTeamTab({
                             <UserX size={14} /> {t('director.team.deactivate')}
                           </button>
                         )}
-                        {!member.deactivated_at && !member.invite_code && (
+                        {!member.deactivated_at && !(member.has_pending_invite ?? Boolean(member.invite_code)) && (
                           <button
                             type="button"
                             className="btn btn-secondary btn-compact"

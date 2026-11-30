@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useLocale } from '../lib/i18n';
+import { decodeJwtPayload, readWorkspaceSessionItem } from '../lib/workspace';
 
 interface DriverStudent {
   student_id: string;
@@ -63,20 +64,37 @@ interface QueuedEvent {
   recorded_at: string;
 }
 
-const QUEUE_KEY = 'wasel_driver_offline_events';
+function queueKeyForCurrentUser(): string {
+  const claims = decodeJwtPayload(readWorkspaceSessionItem('access_token'));
+  const rawUser = readWorkspaceSessionItem('user');
+  let userId = typeof claims?.sub === 'string' ? claims.sub : '';
+  if (!userId && rawUser) {
+    try {
+      const parsed = JSON.parse(rawUser) as { id?: unknown };
+      if (typeof parsed.id === 'string') userId = parsed.id;
+    } catch {
+      // Ignore invalid JSON.
+    }
+  }
+  return userId ? `wasel_driver_offline_events_${userId}` : 'wasel_driver_offline_events';
+}
 
-function readQueue(): QueuedEvent[] {
+function readQueue(key: string): QueuedEvent[] {
   try {
-    const raw = localStorage.getItem(QUEUE_KEY);
+    const raw = localStorage.getItem(key);
     return raw ? (JSON.parse(raw) as QueuedEvent[]) : [];
   } catch {
     return [];
   }
 }
 
-function writeQueue(items: QueuedEvent[]) {
+function writeQueue(key: string, items: QueuedEvent[]) {
   try {
-    localStorage.setItem(QUEUE_KEY, JSON.stringify(items));
+    if (items.length === 0) {
+      localStorage.removeItem(key);
+    } else {
+      localStorage.setItem(key, JSON.stringify(items));
+    }
   } catch {
     // Ignore storage quota issues.
   }
@@ -89,12 +107,18 @@ function newEventId() {
   return `ev-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+function isTransientNetworkOrServerError(err: unknown): boolean {
+  if (!isAxiosError(err)) return false;
+  return !err.response || err.response.status >= 500;
+}
+
 /** Dedicated bus driver / escort screen: morning & evening runs, 1-tap boarding/drop-off, offline queue and safety lock. */
 export default function DriverDashboard() {
   const { t } = useLocale();
   const queryClient = useQueryClient();
+  const queueKey = queueKeyForCurrentUser();
   const [direction, setDirection] = useState<'morning' | 'evening'>('morning');
-  const [queue, setQueue] = useState<QueuedEvent[]>(readQueue);
+  const [queue, setQueue] = useState<QueuedEvent[]>(() => readQueue(queueKey));
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [unaccountedConfirm, setUnaccountedConfirm] = useState<{ tripId: string; studentIds: string[] } | null>(null);
@@ -105,7 +129,7 @@ export default function DriverDashboard() {
   });
 
   const syncQueue = useCallback(async () => {
-    const pending = readQueue();
+    const pending = readQueue(queueKey);
     if (pending.length === 0) return;
     const byTrip = new Map<string, QueuedEvent[]>();
     pending.forEach((ev) => {
@@ -114,6 +138,7 @@ export default function DriverDashboard() {
       byTrip.set(ev.trip_id, list);
     });
     const remaining: QueuedEvent[] = [];
+    let rejected = false;
     for (const [tripId, events] of byTrip.entries()) {
       try {
         await api.post(`/transport/driver/trips/${tripId}/events`, {
@@ -124,16 +149,21 @@ export default function DriverDashboard() {
             recorded_at,
           })),
         });
-      } catch {
-        remaining.push(...events);
+      } catch (err) {
+        if (isTransientNetworkOrServerError(err)) {
+          remaining.push(...events);
+        } else {
+          rejected = true;
+          setError(isAxiosError(err) ? String(err.response?.data?.detail ?? t('common.errorGeneric')) : t('common.errorGeneric'));
+        }
       }
     }
-    writeQueue(remaining);
+    writeQueue(queueKey, remaining);
     setQueue(remaining);
-    if (remaining.length < pending.length) {
+    if (remaining.length < pending.length || rejected) {
       void queryClient.invalidateQueries({ queryKey: ['driver-today'] });
     }
-  }, [queryClient]);
+  }, [queryClient, queueKey, t]);
 
   useEffect(() => {
     const onOnline = () => {
@@ -172,11 +202,15 @@ export default function DriverDashboard() {
       });
       setError('');
       void queryClient.invalidateQueries({ queryKey: ['driver-today'] });
-    } catch {
-      const next = [...readQueue(), event];
-      writeQueue(next);
-      setQueue(next);
-      setNotice(t('transport.offlineQueued'));
+    } catch (err) {
+      if (isTransientNetworkOrServerError(err)) {
+        const next = [...readQueue(queueKey), event];
+        writeQueue(queueKey, next);
+        setQueue(next);
+        setNotice(t('transport.offlineQueued'));
+      } else {
+        setError(isAxiosError(err) ? String(err.response?.data?.detail ?? t('common.errorGeneric')) : t('common.errorGeneric'));
+      }
     }
   };
 
@@ -233,6 +267,8 @@ export default function DriverDashboard() {
               <button
                 key={dir}
                 type="button"
+                role="tab"
+                aria-selected={direction === dir}
                 className={`tab-button ${direction === dir ? 'tab-button--active' : ''}`}
                 onClick={() => setDirection(dir)}
               >

@@ -4,6 +4,7 @@ import { isAxiosError } from 'axios';
 import { BellRing, Loader2, Plus, Receipt, Search, Trash2, Wallet } from 'lucide-react';
 import { api } from '../lib/api';
 import { useLocale } from '../lib/i18n';
+import { useConfirm } from './confirmContextValue';
 import { PAYMENT_METHODS, formatDA, formatDay, type FeeInvoice, type FeePayment, type PaymentMethod } from '../lib/money';
 import { Modal } from './DirectorRecordsPanels';
 import ReceiptModal from './FeeReceipt';
@@ -47,6 +48,7 @@ function errorMessage(error: unknown, fallback: string) {
 /** The director's view of school fees: who owes what, payments, receipts and reminders. */
 export default function FeesPanel({ canChangeSettings }: { canChangeSettings: boolean }) {
   const { t, locale } = useLocale();
+  const { confirm } = useConfirm();
   const queryClient = useQueryClient();
   const [notice, setNotice] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -135,7 +137,11 @@ export default function FeesPanel({ canChangeSettings }: { canChangeSettings: bo
               type="button"
               className="btn btn-secondary btn-compact"
               disabled={summary.overdue_invoices === 0 || remindMutation.isPending}
-              onClick={() => window.confirm(t('fees.remindAllConfirm', { count: summary.overdue_students })) && remindMutation.mutate({ all_overdue: true })}
+              onClick={() => {
+              void confirm({ message: t('fees.remindAllConfirm', { count: summary.overdue_students }) }).then((ok) => {
+                if (ok) remindMutation.mutate({ all_overdue: true });
+              });
+            }}
             >
               <BellRing size={14} /> {t('fees.remindAll', { count: summary.overdue_invoices })}
             </button>
@@ -273,7 +279,11 @@ export default function FeesPanel({ canChangeSettings }: { canChangeSettings: bo
                             aria-label={t('common.delete')}
                             title={t('common.delete')}
                             disabled={deleteMutation.isPending}
-                            onClick={() => window.confirm(t('fees.deleteConfirm', { label: row.label, name: row.student_name })) && deleteMutation.mutate(row.id)}
+                            onClick={() => {
+                              void confirm({ message: t('fees.deleteConfirm', { label: row.label, name: row.student_name }), danger: true }).then((ok) => {
+                                if (ok) deleteMutation.mutate(row.id);
+                              });
+                            }}
                           >
                             <Trash2 size={14} />
                           </button>
@@ -506,14 +516,21 @@ function PaymentsModal({ row, onClose, onShowReceipt, onCancelled }: {
   onCancelled: (message: string) => void;
 }) {
   const { t, locale } = useLocale();
+  const { prompt } = useConfirm();
   const [error, setError] = useState('');
   const cancelMutation = useMutation({
     mutationFn: async ({ id, reason }: { id: string; reason: string }) => api.post(`/finance/payments/${id}/cancel`, { reason }),
     onSuccess: () => onCancelled(t('fees.paymentCancelled')),
     onError: (err) => setError(errorMessage(err, t('common.errorGeneric'))),
   });
-  const cancel = (payment: FeePayment) => {
-    const reason = window.prompt(t('fees.cancelReason', { number: payment.receipt_number }));
+  const cancel = async (payment: FeePayment) => {
+    const reason = await prompt({
+      title: t('common.confirm'),
+      message: t('fees.cancelReason', { number: payment.receipt_number }),
+      promptLabel: t('fees.cancelReason', { number: payment.receipt_number }),
+      minLength: 3,
+      danger: true,
+    });
     if (reason && reason.trim().length >= 3) cancelMutation.mutate({ id: payment.id, reason: reason.trim() });
   };
 

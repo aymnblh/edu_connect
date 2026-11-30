@@ -150,7 +150,7 @@ async def link_student_by_qr(
     # Load school to get config
     res_school = await db.execute(select(School).where(School.id == pending_link.school_id))
     school = res_school.scalar_one()
-    max_parents = school.tenant_config.get("max_parents_per_student", 2)
+    max_parents = int((school.tenant_config or {}).get("max_parents_per_student", 2))
     
     # Count current active links for this student
     cnt_stmt = select(func.count()).select_from(StudentParent).where(
@@ -232,22 +232,61 @@ async def approve_request(
     if current_user.role.value not in ["principal", "secretary"]:
         raise HTTPException(status_code=403, detail="Unprivileged")
 
-    stmt = select(VerificationRequest).where(
-        VerificationRequest.id == request_id, 
-        VerificationRequest.school_id == current_user.school_id
+    stmt = (
+        select(VerificationRequest)
+        .where(
+            VerificationRequest.id == request_id,
+            VerificationRequest.school_id == current_user.school_id,
+        )
+        .with_for_update()
     )
     result = await db.execute(stmt)
     req = result.scalar_one_or_none()
-    
+
     if not req:
         raise HTTPException(status_code=404, detail="Request not found")
-    
+
     if req.status != VerificationStatus.pending:
         raise HTTPException(status_code=400, detail="Request already processed")
 
+    existing_link = (
+        await db.execute(
+            select(StudentParent).where(
+                StudentParent.school_id == req.school_id,
+                StudentParent.student_id == req.student_id,
+                StudentParent.parent_id == req.parent_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if existing_link:
+        req.status = VerificationStatus.approved
+        await db.commit()
+        return {"status": "success", "message": "Parent successfully linked to student"}
+
+    school = await db.get(School, req.school_id)
+    max_parents = int((school.tenant_config or {}).get("max_parents_per_student", 2)) if school else 2
+    current_count = int(
+        (
+            await db.execute(
+                select(func.count())
+                .select_from(StudentParent)
+                .where(
+                    StudentParent.school_id == req.school_id,
+                    StudentParent.student_id == req.student_id,
+                )
+            )
+        ).scalar()
+        or 0
+    )
+    if current_count >= max_parents:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Limite de parents atteinte ({max_parents}). Contactez l'administration.",
+        )
+
     # Approve and link
     req.status = VerificationStatus.approved
-    
+
     # Explicitly create the StudentParent relationship
     student_parent = StudentParent(
         school_id=req.school_id,
@@ -255,7 +294,7 @@ async def approve_request(
         parent_id=req.parent_id,
     )
     db.add(student_parent)
-    
+
     await db.commit()
     return {"status": "success", "message": "Parent successfully linked to student"}
 

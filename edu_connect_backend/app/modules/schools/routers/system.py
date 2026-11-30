@@ -11,7 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_audit_event
 from app.core.modules import enabled_modules, with_modules
-from app.core.security import create_impersonation_token, get_current_user, get_password_hash
+from app.core.rls import set_request_rls_context, set_student_retention_context
+from app.core.security import create_impersonation_token, get_current_user, get_password_hash_async
 from app.db.database import get_db
 from app.models import (
     Attendance,
@@ -25,6 +26,8 @@ from app.models import (
     Message,
     PendingLink,
     RefreshToken,
+    Remark,
+    ReportCard,
     School,
     Semester,
     Student,
@@ -239,6 +242,16 @@ def _health_status_and_score(
     return "risk", score
 
 
+async def _grouped_counts(db: AsyncSession, col_school, *where_clauses) -> dict[str, int]:
+    stmt = select(col_school, func.count()).where(*where_clauses).group_by(col_school)
+    return {sid: int(cnt or 0) for sid, cnt in (await db.execute(stmt)).all() if sid}
+
+
+async def _grouped_max(db: AsyncSession, col_school, col_date, *where_clauses) -> dict[str, datetime]:
+    stmt = select(col_school, func.max(col_date)).where(*where_clauses).group_by(col_school)
+    return {sid: dt for sid, dt in (await db.execute(stmt)).all() if sid and dt is not None}
+
+
 @router.get("/schools", response_model=list[SchoolAdminOut])
 async def list_all_schools(
     current_user: User = Depends(get_current_user),
@@ -249,145 +262,122 @@ async def list_all_schools(
 
     result = await db.execute(select(School).order_by(School.created_at.desc()))
     schools = result.scalars().all()
+    if not schools:
+        return []
 
-    out = []
     now = datetime.now(timezone.utc)
     last_24h = now - timedelta(hours=24)
+
+    # Batched GROUP BY queries across all schools to avoid N+1 query storms.
+    role_rows = (
+        await db.execute(
+            select(User.school_id, User.role, func.count(User.id))
+            .where(User.school_id.is_not(None))
+            .group_by(User.school_id, User.role)
+        )
+    ).all()
+    role_counts_by_school: dict[str, dict[str, int]] = {}
+    user_totals: dict[str, int] = {}
+    for sid, role_val, cnt in role_rows:
+        if not sid:
+            continue
+        role_name = role_val.value if hasattr(role_val, "value") else str(role_val)
+        role_counts_by_school.setdefault(sid, {})[role_name] = int(cnt or 0)
+        user_totals[sid] = user_totals.get(sid, 0) + int(cnt or 0)
+
+    student_counts = await _grouped_counts(db, Student.school_id)
+    class_counts = await _grouped_counts(db, Class.school_id)
+    course_counts = await _grouped_counts(db, Course.school_id)
+    active_sessions = await _grouped_counts(
+        db,
+        RefreshToken.school_id,
+        RefreshToken.school_id.is_not(None),
+        RefreshToken.revoked_at.is_(None),
+        RefreshToken.expires_at > now,
+    )
+    pending_links = await _grouped_counts(
+        db,
+        PendingLink.school_id,
+        PendingLink.status == "pending",
+        PendingLink.revoked_at.is_(None),
+        PendingLink.expires_at > now,
+    )
+    used_links = await _grouped_counts(db, PendingLink.school_id, PendingLink.used_at.is_not(None))
+
+    grade_counts = await _grouped_counts(db, Grade.school_id)
+    approved_grades = await _grouped_counts(db, Grade.school_id, Grade.is_approved.is_(True))
+    pending_grades = await _grouped_counts(db, Grade.school_id, Grade.is_approved.is_(False))
+    attendance_counts = await _grouped_counts(db, Attendance.school_id)
+    absence_counts = await _grouped_counts(db, Attendance.school_id, Attendance.status == AttendanceStatus.absent)
+    homework_counts = await _grouped_counts(db, Homework.school_id)
+    class_msg_counts = await _grouped_counts(db, Message.school_id)
+    dm_msg_counts = await _grouped_counts(db, DirectMessage.school_id)
+
+    audit_24h = await _grouped_counts(
+        db, AuditEvent.school_id, AuditEvent.school_id.is_not(None), AuditEvent.created_at >= last_24h
+    )
+    failed_auth_24h = await _grouped_counts(
+        db,
+        AuditEvent.school_id,
+        AuditEvent.school_id.is_not(None),
+        AuditEvent.created_at >= last_24h,
+        AuditEvent.action.in_(["auth.login_failed", "auth.refresh_failed"]),
+    )
+    server_err_24h = await _grouped_counts(
+        db,
+        AuditEvent.school_id,
+        AuditEvent.school_id.is_not(None),
+        AuditEvent.created_at >= last_24h,
+        AuditEvent.status_code >= 500,
+    )
+
+    payment_agg_rows = (
+        await db.execute(
+            select(
+                SubscriptionPayment.school_id,
+                func.count(SubscriptionPayment.id),
+                func.coalesce(func.sum(SubscriptionPayment.amount), 0),
+            ).group_by(SubscriptionPayment.school_id)
+        )
+    ).all()
+    payment_counts = {sid: int(cnt or 0) for sid, cnt, _ in payment_agg_rows if sid}
+    payment_totals = {sid: float(total or 0) for sid, _, total in payment_agg_rows if sid}
+
+    all_payments = (
+        await db.execute(select(SubscriptionPayment).order_by(SubscriptionPayment.created_at.desc()))
+    ).scalars().all()
+    last_payment_by_school: dict[str, SubscriptionPayment] = {}
+    for pay in all_payments:
+        if pay.school_id and pay.school_id not in last_payment_by_school:
+            last_payment_by_school[pay.school_id] = pay
+
+    last_logins = await _grouped_max(
+        db, AuditEvent.school_id, AuditEvent.created_at, AuditEvent.school_id.is_not(None), AuditEvent.action == "auth.login_success"
+    )
+    last_audits = await _grouped_max(db, AuditEvent.school_id, AuditEvent.created_at, AuditEvent.school_id.is_not(None))
+    last_class_msgs = await _grouped_max(db, Message.school_id, Message.created_at)
+    last_dm_msgs = await _grouped_max(db, DirectMessage.school_id, DirectMessage.created_at)
+    last_grades = await _grouped_max(db, Grade.school_id, Grade.date)
+    last_attendances = await _grouped_max(db, Attendance.school_id, Attendance.date)
+
+    out = []
     for s in schools:
-        user_count = await _count(db, select(func.count(User.id)).where(User.school_id == s.id))
-        teacher_count = await _count(
-            db, select(func.count(User.id)).where(User.school_id == s.id, User.role == UserRole.teacher)
-        )
-        parent_count = await _count(
-            db, select(func.count(User.id)).where(User.school_id == s.id, User.role == UserRole.parent)
-        )
-        principal_count = await _count(
-            db, select(func.count(User.id)).where(User.school_id == s.id, User.role == UserRole.principal)
-        )
-        secretary_count = await _count(
-            db, select(func.count(User.id)).where(User.school_id == s.id, User.role == UserRole.secretary)
-        )
-        nurse_count = await _count(
-            db, select(func.count(User.id)).where(User.school_id == s.id, User.role == UserRole.nurse)
-        )
-        canteen_count = await _count(
-            db, select(func.count(User.id)).where(User.school_id == s.id, User.role == UserRole.canteen)
-        )
-        driver_count = await _count(
-            db, select(func.count(User.id)).where(User.school_id == s.id, User.role == UserRole.driver)
-        )
-        student_count = await _count(db, select(func.count(Student.id)).where(Student.school_id == s.id))
-        class_count = await _count(db, select(func.count(Class.id)).where(Class.school_id == s.id))
-        course_count = await _count(db, select(func.count(Course.id)).where(Course.school_id == s.id))
-        active_session_count = await _count(
-            db,
-            select(func.count(RefreshToken.id)).where(
-                RefreshToken.school_id == s.id,
-                RefreshToken.revoked_at.is_(None),
-                RefreshToken.expires_at > now,
-            ),
-        )
-        pending_parent_link_count = await _count(
-            db,
-            select(func.count(PendingLink.id)).where(
-                PendingLink.school_id == s.id,
-                PendingLink.status == "pending",
-                PendingLink.revoked_at.is_(None),
-                PendingLink.expires_at > now,
-            ),
-        )
-        used_parent_link_count = await _count(
-            db,
-            select(func.count(PendingLink.id)).where(
-                PendingLink.school_id == s.id,
-                PendingLink.used_at.is_not(None),
-            ),
-        )
-        grade_count = await _count(db, select(func.count(Grade.id)).where(Grade.school_id == s.id))
-        approved_grade_count = await _count(
-            db, select(func.count(Grade.id)).where(Grade.school_id == s.id, Grade.is_approved.is_(True))
-        )
-        pending_grade_count = await _count(
-            db, select(func.count(Grade.id)).where(Grade.school_id == s.id, Grade.is_approved.is_(False))
-        )
-        attendance_count = await _count(db, select(func.count(Attendance.id)).where(Attendance.school_id == s.id))
-        absence_count = await _count(
-            db,
-            select(func.count(Attendance.id)).where(
-                Attendance.school_id == s.id,
-                Attendance.status == AttendanceStatus.absent,
-            ),
-        )
-        homework_count = await _count(db, select(func.count(Homework.id)).where(Homework.school_id == s.id))
-        class_message_count = await _count(db, select(func.count(Message.id)).where(Message.school_id == s.id))
-        direct_message_count = await _count(
-            db, select(func.count(DirectMessage.id)).where(DirectMessage.school_id == s.id)
-        )
-        audit_event_count_24h = await _count(
-            db,
-            select(func.count(AuditEvent.id)).where(
-                AuditEvent.school_id == s.id,
-                AuditEvent.created_at >= last_24h,
-            ),
-        )
-        failed_auth_count_24h = await _count(
-            db,
-            select(func.count(AuditEvent.id)).where(
-                AuditEvent.school_id == s.id,
-                AuditEvent.created_at >= last_24h,
-                AuditEvent.action.in_(["auth.login_failed", "auth.refresh_failed"]),
-            ),
-        )
-        server_error_count_24h = await _count(
-            db,
-            select(func.count(AuditEvent.id)).where(
-                AuditEvent.school_id == s.id,
-                AuditEvent.created_at >= last_24h,
-                AuditEvent.status_code >= 500,
-            ),
-        )
-        payment_count = await _count(
-            db, select(func.count(SubscriptionPayment.id)).where(SubscriptionPayment.school_id == s.id)
-        )
-        total_revenue = float(
-            await db.scalar(
-                select(func.coalesce(func.sum(SubscriptionPayment.amount), 0)).where(
-                    SubscriptionPayment.school_id == s.id
-                )
-            )
-            or 0
-        )
-        last_payment = (
-            await db.execute(
-                select(SubscriptionPayment)
-                .where(SubscriptionPayment.school_id == s.id)
-                .order_by(SubscriptionPayment.created_at.desc())
-                .limit(1)
-            )
-        ).scalar_one_or_none()
-        last_login_at = await _max_date(
-            db,
-            select(func.max(AuditEvent.created_at)).where(
-                AuditEvent.school_id == s.id,
-                AuditEvent.action == "auth.login_success",
-            ),
-        )
-        last_audit_at = await _max_date(
-            db,
-            select(func.max(AuditEvent.created_at)).where(AuditEvent.school_id == s.id),
-        )
-        last_class_message_at = await _max_date(
-            db,
-            select(func.max(Message.created_at)).where(Message.school_id == s.id),
-        )
-        last_direct_message_at = await _max_date(
-            db,
-            select(func.max(DirectMessage.created_at)).where(DirectMessage.school_id == s.id),
-        )
-        message_dates = [date for date in [last_class_message_at, last_direct_message_at] if date]
+        r_counts = role_counts_by_school.get(s.id, {})
+        role_counts = {
+            "principal": r_counts.get("principal", 0),
+            "secretary": r_counts.get("secretary", 0),
+            "teacher": r_counts.get("teacher", 0),
+            "parent": r_counts.get("parent", 0),
+            "nurse": r_counts.get("nurse", 0),
+            "canteen": r_counts.get("canteen", 0),
+            "driver": r_counts.get("driver", 0),
+        }
+        active_session_count = active_sessions.get(s.id, 0)
+        failed_auth_count_24h = failed_auth_24h.get(s.id, 0)
+        server_error_count_24h = server_err_24h.get(s.id, 0)
+        last_payment = last_payment_by_school.get(s.id)
+        message_dates = [d for d in (last_class_msgs.get(s.id), last_dm_msgs.get(s.id)) if d]
         last_message_at = max(message_dates) if message_dates else None
-        last_grade_at = await _max_date(db, select(func.max(Grade.date)).where(Grade.school_id == s.id))
-        last_attendance_at = await _max_date(db, select(func.max(Attendance.date)).where(Attendance.school_id == s.id))
         health_status, health_score = _health_status_and_score(
             school=s,
             now=now,
@@ -395,15 +385,6 @@ async def list_all_schools(
             failed_auth=failed_auth_count_24h,
             active_sessions=active_session_count,
         )
-        role_counts = {
-            "principal": principal_count,
-            "secretary": secretary_count,
-            "teacher": teacher_count,
-            "parent": parent_count,
-            "nurse": nurse_count,
-            "canteen": canteen_count,
-            "driver": driver_count,
-        }
         config = s.tenant_config or {}
         out.append(
             SchoolAdminOut(
@@ -417,40 +398,40 @@ async def list_all_schools(
                 plan=str(config.get("plan") or "pro"),
                 max_parents_per_student=int(config.get("max_parents_per_student") or 2),
                 modules=enabled_modules(s),
-                user_count=user_count,
-                teacher_count=teacher_count,
-                parent_count=parent_count,
-                principal_count=principal_count,
-                secretary_count=secretary_count,
-                nurse_count=nurse_count,
-                canteen_count=canteen_count,
-                driver_count=driver_count,
-                student_count=student_count,
-                class_count=class_count,
-                course_count=course_count,
+                user_count=user_totals.get(s.id, 0),
+                teacher_count=role_counts["teacher"],
+                parent_count=role_counts["parent"],
+                principal_count=role_counts["principal"],
+                secretary_count=role_counts["secretary"],
+                nurse_count=role_counts["nurse"],
+                canteen_count=role_counts["canteen"],
+                driver_count=role_counts["driver"],
+                student_count=student_counts.get(s.id, 0),
+                class_count=class_counts.get(s.id, 0),
+                course_count=course_counts.get(s.id, 0),
                 active_session_count=active_session_count,
-                pending_parent_link_count=pending_parent_link_count,
-                used_parent_link_count=used_parent_link_count,
-                grade_count=grade_count,
-                approved_grade_count=approved_grade_count,
-                pending_grade_count=pending_grade_count,
-                attendance_count=attendance_count,
-                absence_count=absence_count,
-                homework_count=homework_count,
-                class_message_count=class_message_count,
-                direct_message_count=direct_message_count,
-                audit_event_count_24h=audit_event_count_24h,
+                pending_parent_link_count=pending_links.get(s.id, 0),
+                used_parent_link_count=used_links.get(s.id, 0),
+                grade_count=grade_counts.get(s.id, 0),
+                approved_grade_count=approved_grades.get(s.id, 0),
+                pending_grade_count=pending_grades.get(s.id, 0),
+                attendance_count=attendance_counts.get(s.id, 0),
+                absence_count=absence_counts.get(s.id, 0),
+                homework_count=homework_counts.get(s.id, 0),
+                class_message_count=class_msg_counts.get(s.id, 0),
+                direct_message_count=dm_msg_counts.get(s.id, 0),
+                audit_event_count_24h=audit_24h.get(s.id, 0),
                 failed_auth_count_24h=failed_auth_count_24h,
                 server_error_count_24h=server_error_count_24h,
-                payment_count=payment_count,
-                total_revenue=total_revenue,
+                payment_count=payment_counts.get(s.id, 0),
+                total_revenue=payment_totals.get(s.id, 0.0),
                 last_payment_amount=last_payment.amount if last_payment else None,
                 last_payment_at=_iso(last_payment.created_at) if last_payment else None,
-                last_login_at=_iso(last_login_at),
-                last_audit_at=_iso(last_audit_at),
+                last_login_at=_iso(last_logins.get(s.id)),
+                last_audit_at=_iso(last_audits.get(s.id)),
                 last_message_at=_iso(last_message_at),
-                last_grade_at=_iso(last_grade_at),
-                last_attendance_at=_iso(last_attendance_at),
+                last_grade_at=_iso(last_grades.get(s.id)),
+                last_attendance_at=_iso(last_attendances.get(s.id)),
                 days_until_expiry=_days_until(s.subscription_expires_at, now),
                 health_status=health_status,
                 health_score=health_score,
@@ -538,7 +519,7 @@ async def create_school_full(
             email=principal_email,
             full_name=payload.principal_full_name.strip(),
             role=UserRole.principal,
-            password_hash=get_password_hash(payload.principal_password),
+            password_hash=await get_password_hash_async(payload.principal_password),
             terms_accepted_at=now,
             terms_version=TERMS_VERSION,
         )
@@ -708,7 +689,13 @@ async def delete_school(
         metadata={"school_name": school_name, "deleted_users": len(school_user_ids)},
     )
 
-    # Delete School first so all ON DELETE CASCADE child rows (including messages) are removed cleanly.
+    # Delete FK-RESTRICT child tables under retention + tenant RLS before deleting School.
+    await set_request_rls_context(db, school_id=school_id, is_system_admin=True)
+    await set_student_retention_context(db)
+    await db.execute(delete(ReportCard).where(ReportCard.school_id == school_id))
+    await db.execute(delete(Grade).where(Grade.school_id == school_id))
+    await db.execute(delete(Attendance).where(Attendance.school_id == school_id))
+    await db.execute(delete(Remark).where(Remark.school_id == school_id))
     await db.execute(delete(School).where(School.id == school_id))
     if school_user_ids:
         await db.execute(delete(User).where(User.id.in_(school_user_ids)))

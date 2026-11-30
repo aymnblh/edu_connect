@@ -7,6 +7,14 @@ import 'package:dio/io.dart';
 
 import '../constants/app_constants.dart';
 
+final RegExp _hexSha256Re = RegExp(r'^[0-9a-f]{64}$');
+final RegExp _base64Sha256Re = RegExp(r'^[a-z0-9+/]{43}=$');
+
+bool isValidSha256Pin(String normalizedPin) {
+  return _hexSha256Re.hasMatch(normalizedPin) ||
+      _base64Sha256Re.hasMatch(normalizedPin);
+}
+
 Set<String> parseCertificatePins(String rawPins) {
   return rawPins
       .split(',')
@@ -31,6 +39,11 @@ void configureTlsPinning(Dio dio) {
   final pins = parseCertificatePins(AppConstants.apiCertSha256Pins);
   if (pins.isEmpty) {
     return;
+  }
+  for (final pin in pins) {
+    if (!isValidSha256Pin(pin)) {
+      throw StateError('Invalid API_CERT_SHA256_PINS entry: must be SHA-256 hex or base64.');
+    }
   }
 
   final apiHost = Uri.tryParse(AppConstants.apiBaseUrl)?.host.toLowerCase();

@@ -1,4 +1,5 @@
 import hashlib
+import hmac
 import logging
 import re
 
@@ -12,10 +13,11 @@ _NTFY_TOPIC_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 
 
 def expected_ntfy_topic(user_id: str) -> str:
-    """Derive the deterministic, user-bound ntfy topic for a user."""
-    user_hash = hashlib.sha256(user_id.encode("utf-8")).hexdigest()[:16]
+    """Derive a keyed, non-predictable ntfy topic bound to the user ID."""
+    secret = settings.server_fingerprint_salt.encode("utf-8")
+    user_mac = hmac.new(secret, f"ntfy:{user_id}".encode("utf-8"), hashlib.sha256).hexdigest()[:32]
     prefix = re.sub(r"[^A-Za-z0-9_-]", "", settings.ntfy_topic_prefix) or "educonnect"
-    return f"{prefix}-{user_hash}"
+    return f"{prefix}-{user_mac}"
 
 
 def validate_ntfy_topic(push_token: str) -> str | None:

@@ -150,6 +150,8 @@ def web_gates(web_api_base_url: str | None) -> list[ReleaseGate]:
     env = {"VITE_API_BASE_URL": web_api_base_url} if web_api_base_url else {}
     return [
         ReleaseGate(group="web", name="lint web app", cwd=WEB_ROOT, command=[NPM, "run", "lint"], env=env),
+        ReleaseGate(group="web", name="test web i18n keys", cwd=WEB_ROOT, command=[NPM, "run", "test:i18n"], env=env),
+        ReleaseGate(group="web", name="test web session logic", cwd=WEB_ROOT, command=[NPM, "run", "test:session"], env=env),
         ReleaseGate(group="web", name="test workspace role isolation", cwd=WEB_ROOT, command=[NPM, "run", "test:workspace"], env=env),
         ReleaseGate(group="web", name="test web env validator", cwd=WEB_ROOT, command=[NPM, "run", "test:env"], env=env),
         ReleaseGate(group="web", name="validate production web env", cwd=WEB_ROOT, command=[NPM, "run", "check:env"], env=env),
@@ -161,9 +163,12 @@ def web_gates(web_api_base_url: str | None) -> list[ReleaseGate]:
 
 
 def flutter_gates() -> list[ReleaseGate]:
+    dart = executable("dart")
     return [
         ReleaseGate(group="flutter", name="install Flutter dependencies", cwd=FLUTTER_ROOT, command=[FLUTTER, "pub", "get"]),
-        ReleaseGate(group="flutter", name="analyze Flutter app", cwd=FLUTTER_ROOT, command=[FLUTTER, "analyze"]),
+        ReleaseGate(group="flutter", name="validate production mobile config", cwd=FLUTTER_ROOT, command=[dart, "run", "tool/validate_mobile_config.dart", "config/production.example.json"]),
+        ReleaseGate(group="flutter", name="analyze Flutter app", cwd=FLUTTER_ROOT, command=[FLUTTER, "analyze", "--no-pub"]),
+        ReleaseGate(group="flutter", name="test Flutter app", cwd=FLUTTER_ROOT, command=[FLUTTER, "test", "--no-pub"]),
     ]
 
 

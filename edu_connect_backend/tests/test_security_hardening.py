@@ -65,7 +65,7 @@ def test_push_topic_blocks_ssrf_and_cross_user_injection():
             db=FakeDb(),
         )
     )
-    assert out == {"status": "ok"}
+    assert out == {"status": "ok", "push_token": own_topic}
     assert user.push_token == own_topic
 
 

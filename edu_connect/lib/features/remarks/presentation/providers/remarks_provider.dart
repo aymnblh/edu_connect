@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/models/remark_model.dart';
 import '../../data/repositories/remarks_repository.dart';
 
@@ -8,11 +9,13 @@ final remarksRepositoryProvider = Provider<RemarksRepository>((ref) {
 
 final classRemarksProvider =
     FutureProvider.family<List<RemarkModel>, String>((ref, classId) {
+  ref.watch(authNotifierProvider.select((s) => s.valueOrNull?.id));
   return ref.watch(remarksRepositoryProvider).getRemarks(classId);
 });
 
 final studentRemarksProvider =
     FutureProvider.family<List<RemarkModel>, (String, String)>((ref, args) {
+  ref.watch(authNotifierProvider.select((s) => s.valueOrNull?.id));
   final (classId, studentId) = args;
   return ref
       .watch(remarksRepositoryProvider)

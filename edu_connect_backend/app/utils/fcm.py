@@ -26,27 +26,45 @@ SEND_URL = "https://fcm.googleapis.com/v1/projects/{project}/messages:send"
 
 _access_token: tuple[str, float] | None = None
 _token_lock = asyncio.Lock()
+_cached_account_key: tuple[str, str] | None = None
+_cached_account: dict | None = None
 # Notification types the phone may open a screen for (everything else opens the list).
 _DATA_TYPES = {"INFO", "SUCCESS", "WARNING", "ATTENDANCE", "FEES", "REPORT", "SECURITY", "LINKING_PIN"}
 
 
 def load_service_account() -> dict | None:
-    """The service account JSON, from the configured file or inline value."""
-    raw = settings.fcm_service_account_json.strip()
-    if not raw and settings.fcm_service_account_file.strip():
-        path = Path(settings.fcm_service_account_file.strip())
+    """The service account JSON, from the configured file or inline value (cached)."""
+    global _cached_account_key, _cached_account
+    inline_raw = settings.fcm_service_account_json.strip()
+    file_path = settings.fcm_service_account_file.strip()
+    cache_key = (inline_raw, file_path)
+    if _cached_account_key == cache_key:
+        return _cached_account
+
+    raw = inline_raw
+    if not raw and file_path:
+        path = Path(file_path)
         if not path.exists():
             logger.error("FCM service account file not found: %s", path)
+            _cached_account_key = cache_key
+            _cached_account = None
             return None
         raw = path.read_text(encoding="utf-8")
     if not raw:
+        _cached_account_key = cache_key
+        _cached_account = None
         return None
     try:
         account = json.loads(raw)
     except json.JSONDecodeError:
         logger.error("FCM service account is not valid JSON")
+        _cached_account_key = cache_key
+        _cached_account = None
         return None
-    return account if account.get("private_key") and account.get("client_email") else None
+    parsed = account if account.get("private_key") and account.get("client_email") else None
+    _cached_account_key = cache_key
+    _cached_account = parsed
+    return parsed
 
 
 def fcm_enabled() -> bool:

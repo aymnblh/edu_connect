@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 from datetime import datetime, timedelta, timezone
 from typing import Optional, List
@@ -20,12 +21,28 @@ from app.models import School, User, UserRole, RefreshToken
 
 # ─── Password Hashing ────────────────────────────────────────────────────────
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto", bcrypt__rounds=12)
+# Precomputed valid bcrypt hash used to equalize login timing for unknown emails.
+_DUMMY_BCRYPT_HASH = pwd_context.hash("wasel-edu-timing-padding-secret")
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     return pwd_context.verify(plain_password, hashed_password)
 
 def get_password_hash(password: str) -> str:
     return pwd_context.hash(password)
+
+async def verify_password_async(plain_password: str, hashed_password: str) -> bool:
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return verify_password(plain_password, hashed_password)
+    return await asyncio.to_thread(verify_password, plain_password, hashed_password)
+
+async def get_password_hash_async(password: str) -> str:
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return get_password_hash(password)
+    return await asyncio.to_thread(get_password_hash, password)
 
 # ─── JWT Security ──────────────────────────────────────────────────────────
 bearer_scheme = HTTPBearer()
@@ -199,8 +216,11 @@ async def get_current_user(
         await set_auth_user_id(db, user_id)
 
     from sqlalchemy.orm import selectinload
+    load_options = [selectinload(User.school)]
+    if claims.get("role") == UserRole.parent.value:
+        load_options.append(selectinload(User.students_linking))
     result = await db.execute(
-        select(User).options(selectinload(User.school), selectinload(User.students_linking)).where(User.id == user_id)
+        select(User).options(*load_options).where(User.id == user_id)
     )
     user = result.scalar_one_or_none()
     

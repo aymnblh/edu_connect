@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/models/grade_model.dart';
 import '../../data/repositories/grades_repository.dart';
 
@@ -8,11 +9,13 @@ final gradesRepositoryProvider = Provider<GradesRepository>((ref) {
 
 final gradesProvider =
     FutureProvider.family<List<GradeModel>, String>((ref, classId) {
+  ref.watch(authNotifierProvider.select((s) => s.valueOrNull?.id));
   return ref.watch(gradesRepositoryProvider).getGrades(classId);
 });
 
 final studentGradesProvider =
     FutureProvider.family<List<GradeModel>, (String, String)>((ref, args) {
+  ref.watch(authNotifierProvider.select((s) => s.valueOrNull?.id));
   final (classId, studentId) = args;
   return ref
       .watch(gradesRepositoryProvider)

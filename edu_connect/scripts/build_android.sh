@@ -32,7 +32,9 @@ fi
 
 info "Using Dart defines: $DART_DEFINE_FILE"
 flutter pub get
-flutter analyze
+dart run tool/validate_mobile_config.dart "$DART_DEFINE_FILE"
+flutter analyze --no-pub
+flutter test --no-pub
 
 flutter build appbundle \
   --release \

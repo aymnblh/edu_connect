@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_audit_event
+from app.core.malware_scan import scan_upload
 from app.core.modules import enabled_modules, with_modules
 from app.core.security import get_current_user
 from app.db.database import get_db
@@ -91,6 +92,7 @@ async def upload_logo(
     media_type = logo_media_type(content)
     if media_type is None:
         raise HTTPException(status_code=400, detail="Format accepte : PNG, JPEG ou WebP.")
+    await scan_upload(content, filename=file.filename, content_type=media_type)
     school = await db.get(School, current_user.school_id)
     school.logo_data = f"data:{media_type};base64,{base64.b64encode(content).decode('ascii')}"
     await record_audit_event(

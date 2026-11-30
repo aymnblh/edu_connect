@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/models/homework_model.dart';
 import '../../data/repositories/homework_repository.dart';
 
@@ -8,6 +9,7 @@ final homeworkRepositoryProvider = Provider<HomeworkRepository>((ref) {
 
 final homeworkProvider =
     FutureProvider.family<List<HomeworkModel>, String>((ref, classId) {
+  ref.watch(authNotifierProvider.select((s) => s.valueOrNull?.id));
   return ref.watch(homeworkRepositoryProvider).getHomework(classId);
 });
 

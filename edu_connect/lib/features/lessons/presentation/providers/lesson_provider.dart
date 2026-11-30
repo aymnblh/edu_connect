@@ -1,10 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/models/lesson_entry_model.dart';
 import '../../data/repositories/lesson_repository.dart';
 
 final lessonsProvider =
     FutureProvider.family<List<LessonEntryModel>, String>((ref, classId) {
+  ref.watch(authNotifierProvider.select((s) => s.valueOrNull?.id));
   return ref.watch(lessonRepositoryProvider).getLessons(classId);
 });
 

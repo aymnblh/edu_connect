@@ -9,7 +9,7 @@ from app.db.database import get_db
 from app.models import School, User, UserRole, Course, Semester
 from app.modules.schools.referral import new_referral_code
 from app.schemas import SchoolRegistration, UserOut
-from app.core.security import get_password_hash
+from app.core.security import get_password_hash_async
 from app.core.rate_limit import check_rate_limit
 import hashlib
 
@@ -58,8 +58,9 @@ async def register_school(
             detail="Vous devez accepter la politique de confidentialite et les conditions d'utilisation.",
         )
 
-    await set_auth_lookup_email(db, payload.admin_email)
-    stmt = select(User).where(User.email == payload.admin_email)
+    normalized_admin_email = str(payload.admin_email).strip().lower()
+    await set_auth_lookup_email(db, normalized_admin_email)
+    stmt = select(User).where(User.email == normalized_admin_email)
     res = await db.execute(stmt)
     if res.scalar_one_or_none():
         raise HTTPException(status_code=400, detail="Cet email est déjà utilisé.")
@@ -97,9 +98,9 @@ async def register_school(
     # 3. Create Principal
     admin_user = User(
         id=str(uuid.uuid4()),
-        email=payload.admin_email,
+        email=normalized_admin_email,
         full_name=payload.admin_full_name,
-        password_hash=get_password_hash(payload.admin_password),
+        password_hash=await get_password_hash_async(payload.admin_password),
         role=UserRole.principal,
         school_id=school.id,
         terms_accepted_at=datetime.now(timezone.utc),

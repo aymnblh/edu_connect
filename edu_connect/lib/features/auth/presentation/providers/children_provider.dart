@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/services/api_service.dart';
 import '../../data/models/child_model.dart';
+import 'auth_provider.dart';
 
 // ── Repository ────────────────────────────────────────────────────────────────
 
@@ -21,7 +22,9 @@ class ChildrenRepository {
 final childrenRepositoryProvider =
     Provider<ChildrenRepository>((_) => ChildrenRepository());
 
-final myChildrenProvider = FutureProvider<List<ChildModel>>((ref) {
+final myChildrenProvider = FutureProvider<List<ChildModel>>((ref) async {
+  final userId = ref.watch(authNotifierProvider.select((s) => s.valueOrNull?.id));
+  if (userId == null) return const [];
   return ref.watch(childrenRepositoryProvider).getMyChildren();
 });
 
@@ -43,5 +46,11 @@ class SelectedChildNotifier extends StateNotifier<ChildModel?> {
 }
 
 final selectedChildProvider =
-    StateNotifierProvider<SelectedChildNotifier, ChildModel?>(
-        (_) => SelectedChildNotifier());
+    StateNotifierProvider<SelectedChildNotifier, ChildModel?>((ref) {
+  final notifier = SelectedChildNotifier();
+  ref.listen<String?>(
+    authNotifierProvider.select((s) => s.valueOrNull?.id),
+    (_, __) => notifier.clear(),
+  );
+  return notifier;
+});

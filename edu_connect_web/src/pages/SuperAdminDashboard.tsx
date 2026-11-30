@@ -96,14 +96,15 @@ export default function SuperAdminDashboard() {
       {toasts.length > 0 && (
         <div className="toast-container" aria-live="polite">
           {toasts.map((toast) => (
-            <div
+            <button
               key={toast.id}
+              type="button"
               className={`toast toast-${toast.type} ${toast.exiting ? 'toast-exit' : ''}`}
               onClick={() => dismissToast(toast.id)}
               role="alert"
             >
               {toast.message}
-            </div>
+            </button>
           ))}
         </div>
       )}

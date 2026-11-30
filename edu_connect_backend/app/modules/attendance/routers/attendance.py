@@ -14,6 +14,7 @@ from app.models import Attendance, AttendanceStatus, User, Student, StudentParen
 from app.schemas import AttendanceCreate, AttendanceOut, JustifyRequest
 from app.core.audit import record_audit_event
 from app.core.security import get_current_user
+from app.modules.schools.calendar import ALGERIA_TZ
 from app.utils.notifications import create_notification
 
 router = APIRouter(prefix="/classes/{class_id}/attendance", tags=["Attendance"])
@@ -36,14 +37,18 @@ async def mark_attendance(
         school_id=cls.school_id,
     )
 
-    today = datetime.now(timezone.utc).date()
-    doc_id = f"{payload.student_id}_{today.isoformat()}"
-    existing = await db.execute(select(Attendance).where(Attendance.id == doc_id))
+    today = datetime.now(ALGERIA_TZ).date()
+    doc_id = f"{class_id}_{payload.student_id}_{today.isoformat()}"
+    legacy_doc_id = f"{payload.student_id}_{today.isoformat()}"
+    existing = await db.execute(
+        select(Attendance).where(Attendance.id.in_([doc_id, legacy_doc_id]), Attendance.class_id == class_id)
+    )
     existing_record = existing.scalar_one_or_none()
+    target_doc_id = existing_record.id if existing_record else doc_id
     previous_status = existing_record.status if existing_record else None
     
     record = Attendance(
-        id=doc_id,
+        id=target_doc_id,
         school_id=cls.school_id,
         class_id=class_id,
         date=datetime(today.year, today.month, today.day, tzinfo=timezone.utc),
@@ -81,13 +86,13 @@ async def mark_attendance(
                 user_id=parent.id,
                 title=title,
                 content=content,
-                type="WARNING",
+                type="ATTENDANCE",
                 school_id=cls.school_id,
             )
 
     await db.commit()
     result = await db.execute(
-        select(Attendance).where(Attendance.id == doc_id).options(selectinload(Attendance.student))
+        select(Attendance).where(Attendance.id == target_doc_id).options(selectinload(Attendance.student))
     )
     return result.scalar_one()
 

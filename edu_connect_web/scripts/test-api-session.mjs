@@ -10,5 +10,9 @@ assert.match(source, /_skipAuthRefresh/);
 assert.match(source, /_retry/);
 assert.match(source, /storeSessionTokens/);
 assert.match(source, /logoutSession/);
+assert.match(source, /clearAppQueryCache/);
+assert.match(source, /getImpersonationState/);
+assert.match(source, /clearImpersonationState/);
+assert.match(source, /timeout:\s*20_000/);
 
 console.log('web API session refresh/logout logic present');

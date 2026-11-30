@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Eye, LogOut, School } from 'lucide-react';
 import { logoutSession } from '../lib/api';
+import { clearAppQueryCache } from '../lib/queryClient';
 import { DEMO_READ_ONLY_EVENT, isDemoSession } from '../lib/demo';
 import { useLocale } from '../lib/i18n';
 import { useWorkspace } from '../contexts/useWorkspace';
@@ -31,6 +32,7 @@ export default function DemoBanner() {
 
   const leave = async (to: string) => {
     await logoutSession();
+    clearAppQueryCache();
     refreshWorkspace();
     navigate(to, { replace: true });
   };

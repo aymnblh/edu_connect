@@ -80,10 +80,13 @@ async def _load_invoice(
     invoice_id: str,
     *,
     school_id: str | None = None,
+    for_update: bool = False,
 ) -> TuitionInvoice:
     stmt = select(TuitionInvoice).where(TuitionInvoice.id == invoice_id)
     if school_id:
         stmt = stmt.where(TuitionInvoice.school_id == school_id)
+    if for_update:
+        stmt = stmt.with_for_update()
     result = await db.execute(
         stmt.options(selectinload(TuitionInvoice.payments))
     )
@@ -174,9 +177,13 @@ async def create_invoices_for_class(
 @router.get("/invoices", response_model=list[TuitionInvoiceOut])
 async def list_invoices(
     student_id: str | None = None,
+    limit: int = 500,
+    offset: int = 0,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    safe_limit = max(1, min(limit, 2000))
+    safe_offset = max(0, offset)
     stmt = select(TuitionInvoice).options(selectinload(TuitionInvoice.payments))
 
     if current_user.role in [UserRole.principal, UserRole.secretary]:
@@ -197,7 +204,9 @@ async def list_invoices(
     else:
         raise HTTPException(status_code=403, detail="Not authorized")
 
-    result = await db.execute(stmt.order_by(TuitionInvoice.created_at.desc()))
+    result = await db.execute(
+        stmt.order_by(TuitionInvoice.created_at.desc()).limit(safe_limit).offset(safe_offset)
+    )
     return result.scalars().unique().all()
 
 
@@ -389,7 +398,7 @@ async def record_payment(
     if current_user.role not in [UserRole.principal, UserRole.secretary]:
         raise HTTPException(status_code=403, detail="Only school administration can record tuition payments")
 
-    invoice = await _load_invoice(db, invoice_id, school_id=current_user.school_id)
+    invoice = await _load_invoice(db, invoice_id, school_id=current_user.school_id, for_update=True)
 
     if dec(payload.amount) > remaining_dec(invoice):
         raise HTTPException(status_code=400, detail="Payment amount exceeds remaining balance")
@@ -448,10 +457,13 @@ async def cancel_payment(
 ):
     """Undo a payment entered by mistake; the reason stays in the activity log."""
     school_id = _require_admin(current_user)
-    payment = await db.get(TuitionPayment, payment_id)
+    if isinstance(db, AsyncSession):
+        payment = await db.get(TuitionPayment, payment_id, with_for_update=True)
+    else:
+        payment = await db.get(TuitionPayment, payment_id)
     if payment is None or payment.school_id != school_id:
         raise HTTPException(status_code=404, detail="Paiement introuvable.")
-    invoice = await _load_invoice(db, payment.invoice_id, school_id=school_id)
+    invoice = await _load_invoice(db, payment.invoice_id, school_id=school_id, for_update=True)
     invoice.amount_paid = max(dec(invoice.amount_paid) - dec(payment.amount), Decimal("0"))
     _update_invoice_status(invoice)
     await _audit(db, request, current_user, "fees.payment_cancelled", invoice.id, {

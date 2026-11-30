@@ -15,6 +15,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { api } from '../lib/api';
+import { todayInAlgiers } from '../lib/formatters';
 import { useLocale } from '../lib/i18n';
 import { formatDA } from '../lib/money';
 import { Modal } from './DirectorRecordsPanels';
@@ -103,7 +104,7 @@ function errorDetail(err: unknown, fallback: string) {
 }
 
 function todayIso() {
-  return new Date().toISOString().slice(0, 10);
+  return todayInAlgiers();
 }
 
 /** Shared between director/secretary management and the dedicated canteen worker workspace. */

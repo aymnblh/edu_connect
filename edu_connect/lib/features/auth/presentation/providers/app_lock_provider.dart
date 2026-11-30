@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../core/services/app_secure_storage.dart';
 import '../../../../core/services/biometric_auth_service.dart';
 import '../../data/models/user_model.dart';
 import 'auth_provider.dart';
@@ -77,13 +78,32 @@ class AppLockNotifier extends StateNotifier<AppLockState> {
   Future<void> _init() async {
     bool enabled = true;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final stored = prefs.getBool(_enabledPrefKey);
-      if (stored != null) {
-        enabled = stored;
+      final secureVal = await appSecureStorage.read(key: _enabledPrefKey);
+      if (secureVal != null) {
+        enabled = secureVal == 'true';
+      } else {
+        final prefs = await SharedPreferences.getInstance();
+        final stored = prefs.getBool(_enabledPrefKey);
+        if (stored != null) {
+          enabled = stored;
+          try {
+            await appSecureStorage.write(
+              key: _enabledPrefKey,
+              value: stored.toString(),
+            );
+          } catch (_) {}
+        }
       }
     } catch (_) {
-      enabled = true;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final stored = prefs.getBool(_enabledPrefKey);
+        if (stored != null) {
+          enabled = stored;
+        }
+      } catch (_) {
+        enabled = true;
+      }
     }
 
     final availability = await _service.checkAvailability();
@@ -251,8 +271,16 @@ class AppLockNotifier extends StateNotifier<AppLockState> {
         return false;
       }
 
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_enabledPrefKey, nextEnabled);
+      try {
+        await appSecureStorage.write(
+          key: _enabledPrefKey,
+          value: nextEnabled.toString(),
+        );
+      } catch (_) {}
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool(_enabledPrefKey, nextEnabled);
+      } catch (_) {}
       if (!mounted) return false;
 
       state = state.copyWith(

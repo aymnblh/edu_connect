@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -45,7 +44,6 @@ class NtfyService {
       final userId = user['id'] as String?;
       if (userId == null || userId.isEmpty) return;
 
-      final topic = _topicForUser(userId);
       try {
         await _ensureLocalNotificationsReady();
       } catch (e) {
@@ -56,14 +54,19 @@ class NtfyService {
       unawaited(PushService.instance.start());
 
       if (!AppConstants.hasNtfyTransport ||
-          (_activeTopic == topic && _channel != null)) {
+          (_activeTopic != null && _channel != null)) {
         return;
       }
 
-      _closeChannel();
-      await ApiService.instance
-          .patch('/users/me/push-token', data: {'push_token': topic});
+      final tokenResponse = await ApiService.instance
+          .patch('/users/me/push-token', data: {'push_token': 'auto'});
+      final topic = (tokenResponse is Map
+              ? tokenResponse['push_token'] as String?
+              : null)
+          ?.trim();
+      if (topic == null || topic.isEmpty) return;
 
+      _closeChannel();
       final wsUrl = Uri.parse('${AppConstants.ntfyWsBaseUrl}/$topic/ws');
       _channel = WebSocketChannel.connect(wsUrl);
       _activeTopic = topic;
@@ -262,12 +265,6 @@ class NtfyService {
     _reconnectTimer = Timer(const Duration(seconds: 5), () {
       unawaited(initialize());
     });
-  }
-
-  String _topicForUser(String userId) {
-    final digest =
-        sha256.convert(utf8.encode(userId)).toString().substring(0, 16);
-    return 'educonnect-$digest';
   }
 
   void dispose() {

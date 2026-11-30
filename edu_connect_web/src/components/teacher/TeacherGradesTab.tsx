@@ -4,6 +4,7 @@ import { Loader2, NotebookText, Pencil, Trash2 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { formatShortDate, getApiErrorMessage } from '../../lib/formatters';
 import { useLocale } from '../../lib/i18n';
+import { useConfirm } from '../confirmContextValue';
 import { TeacherClassSelector, TeacherSaveFeedback } from './TeacherShared';
 import { gradeOnTwenty, type AddTeacherToastFn, type ClassCourse, type Grade, type SchoolClass, type Student } from './types';
 
@@ -31,6 +32,7 @@ export default function TeacherGradesTab({
   addToast,
 }: TeacherGradesTabProps) {
   const { t, locale } = useLocale();
+  const { confirm } = useConfirm();
   const queryClient = useQueryClient();
   const [gradeForm, setGradeForm] = useState({
     studentId: '',
@@ -366,9 +368,9 @@ export default function TeacherGradesTab({
                             title={t('common.delete')}
                             disabled={deleteGradeMutation.isPending}
                             onClick={() => {
-                              if (window.confirm(t('teacher.confirmDelete'))) {
-                                deleteGradeMutation.mutate(grade.id);
-                              }
+                              void confirm({ message: t('teacher.confirmDelete'), danger: true }).then((ok) => {
+                                if (ok) deleteGradeMutation.mutate(grade.id);
+                              });
                             }}
                           >
                             <Trash2 size={14} />

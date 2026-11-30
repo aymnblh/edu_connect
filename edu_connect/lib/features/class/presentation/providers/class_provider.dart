@@ -25,6 +25,7 @@ final userClassesProvider = StreamProvider<List<ClassModel>>((ref) {
 // ── Single class provider ──────────────────────────────────────────────────
 final classDetailProvider =
     FutureProvider.family<ClassModel, String>((ref, classId) {
+  ref.watch(authNotifierProvider.select((s) => s.valueOrNull?.id));
   return ref.watch(classRepositoryProvider).getClassById(classId);
 });
 

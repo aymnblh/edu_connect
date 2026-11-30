@@ -285,7 +285,7 @@ def test_monthly_report_is_for_school_administration_only():
 
 
 def test_demo_login_prepares_missing_demo_accounts_on_demand(monkeypatch):
-    from app.modules.demo import refresh as demo_refresh
+    demo_refresh = auth.demo_refresh
 
     monkeypatch.setattr(settings, "public_demo_enabled", True)
     user = _demo_user()

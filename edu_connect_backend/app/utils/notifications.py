@@ -6,6 +6,13 @@ from sqlalchemy import select
 import uuid
 
 CRITICAL_NOTIFICATION_TYPES = {"ACCOUNT", "SECURITY"}
+_BACKGROUND_TASKS: set[asyncio.Task] = set()
+
+
+def _spawn_push_task(coro) -> None:
+    task = asyncio.create_task(coro)
+    _BACKGROUND_TASKS.add(task)
+    task.add_done_callback(_BACKGROUND_TASKS.discard)
 
 
 async def _notification_preference(
@@ -77,7 +84,7 @@ async def create_notification(
     # Trigger local ntfy push in background.
     from app.utils.push import send_push
     if user and user.push_token and (push_enabled or is_critical):
-        asyncio.create_task(send_push(user.push_token, title, content))
+        _spawn_push_task(send_push(user.push_token, title, content))
 
     # Phones registered with Firebase get it even when the app is closed.
     if push_enabled or is_critical:
@@ -86,6 +93,6 @@ async def create_notification(
                 await db.execute(select(PushDevice.token).where(PushDevice.user_id == user_id, PushDevice.school_id == resolved_school_id))
             ).scalars().all()
             if tokens:
-                asyncio.create_task(send_to_devices(resolved_school_id, list(tokens), title, content, notification_type))
+                _spawn_push_task(send_to_devices(resolved_school_id, list(tokens), title, content, notification_type))
     
     return notification

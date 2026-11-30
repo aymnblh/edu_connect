@@ -16,21 +16,31 @@ class LocaleNotifier extends StateNotifier<Locale?> {
 
   /// Loads the persisted locale from SharedPreferences.
   Future<void> _loadLocale() async {
-    final prefs = await SharedPreferences.getInstance();
-    final code = prefs.getString(_key);
-    if (code != null) {
-      state = Locale(code);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final code = prefs.getString(_key);
+      if (code != null && mounted) {
+        state = Locale(code);
+      }
+    } catch (_) {
+      // Ignore storage failures so startup continues cleanly.
     }
   }
 
   /// Updates and persists the user's selected locale.
   Future<void> setLocale(Locale? locale) async {
-    final prefs = await SharedPreferences.getInstance();
-    if (locale == null) {
-      await prefs.remove(_key);
-    } else {
-      await prefs.setString(_key, locale.languageCode);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (locale == null) {
+        await prefs.remove(_key);
+      } else {
+        await prefs.setString(_key, locale.languageCode);
+      }
+    } catch (_) {
+      // Ignore persistence errors and still update active UI locale.
     }
-    state = locale;
+    if (mounted) {
+      state = locale;
+    }
   }
 }

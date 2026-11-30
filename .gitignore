@@ -30,6 +30,13 @@ edu_connect/android/key.properties
 edu_connect/*.keystore
 edu_connect/**/*.keystore
 # Ignore generated/mobile-local config if any
+edu_connect/config/production.json
+edu_connect/config/staging.json
+edu_connect_backend/private_media/
+edu_connect_backend/media/
+*.jks
+*.p12
+*.mobileprovision
 
 # 3. Environment/OS
 edu_connect_web/.env

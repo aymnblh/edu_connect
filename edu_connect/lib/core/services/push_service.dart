@@ -23,7 +23,7 @@ class PushService {
   StreamSubscription<RemoteMessage>? _foregroundSub;
 
   static FirebaseOptions? get _options {
-    if (!AppConstants.hasFirebase) return null;
+    if (kIsWeb || !AppConstants.hasFirebase) return null;
     final appId = Platform.isIOS
         ? AppConstants.firebaseAppIdIos
         : AppConstants.firebaseAppIdAndroid;

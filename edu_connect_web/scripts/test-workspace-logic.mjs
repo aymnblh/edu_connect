@@ -23,6 +23,7 @@ const sandbox = {
   exports: {},
   module: { exports: {} },
   atob: globalThis.atob,
+  TextDecoder: globalThis.TextDecoder,
   localStorage: makeStorage(localStore),
   sessionStorage: makeStorage(sessionStore),
 };
@@ -31,6 +32,7 @@ vm.runInNewContext(compiled, sandbox);
 
 const {
   clearWorkspaceStorage,
+  decodeJwtPayload,
   getInitialActiveRole,
   hasRememberedSessionHint,
   normalizeWorkspaceRoles,
@@ -79,5 +81,14 @@ assert.equal(hasRememberedSessionHint(), false);
 assert.equal(readRememberDevicePreference(), true);
 setRememberDevicePreference(false, true);
 assert.equal(readRememberDevicePreference(), false);
+
+// UTF-8 JWT payload decoding (French accents + Arabic script)
+const utf8Token = jwtWithPayload({
+  sub: 'u-utf8',
+  name: 'École الأمل',
+  role: 'parent',
+});
+const utf8Claims = decodeJwtPayload(utf8Token);
+assert.equal(utf8Claims?.name, 'École الأمل');
 
 console.log('workspace role logic passed');

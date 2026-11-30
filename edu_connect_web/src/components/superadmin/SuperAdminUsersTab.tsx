@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useLocale } from '../../lib/i18n';
+import { useConfirm } from '../confirmContextValue';
 import type { AddToastFn, School, SystemUser } from './types';
 
 const ALL_ROLES = [
@@ -33,6 +34,7 @@ export default function SuperAdminUsersTab({
   addToast: AddToastFn;
 }) {
   const { t } = useLocale();
+  const { confirm } = useConfirm();
   const queryClient = useQueryClient();
 
   const [schoolFilter, setSchoolFilter] = useState('');
@@ -284,9 +286,9 @@ export default function SuperAdminUsersTab({
                         className="btn btn-outline btn-compact"
                         title={t('superadmin.users.revokeSessions')}
                         onClick={() => {
-                          if (window.confirm(t('superadmin.users.confirmRevoke', { name: u.full_name }))) {
-                            revokeSessionsMutation.mutate(u.id);
-                          }
+                          void confirm({ message: t('superadmin.users.confirmRevoke', { name: u.full_name }), danger: true }).then((ok) => {
+                            if (ok) revokeSessionsMutation.mutate(u.id);
+                          });
                         }}
                       >
                         <LogOut size={14} />
@@ -296,11 +298,15 @@ export default function SuperAdminUsersTab({
                         className={`btn btn-compact ${u.is_active ? 'btn-danger' : 'btn-success'}`}
                         title={u.is_active ? t('superadmin.users.deactivate') : t('superadmin.users.reactivate')}
                         onClick={() => {
-                          if (
-                            !u.is_active ||
-                            window.confirm(t('superadmin.users.confirmDeactivate', { name: u.full_name }))
-                          ) {
-                            updateMutation.mutate({ id: u.id, data: { is_active: !u.is_active } });
+                          if (!u.is_active) {
+                            updateMutation.mutate({ id: u.id, data: { is_active: true } });
+                          } else {
+                            void confirm({
+                              message: t('superadmin.users.confirmDeactivate', { name: u.full_name }),
+                              danger: true,
+                            }).then((ok) => {
+                              if (ok) updateMutation.mutate({ id: u.id, data: { is_active: false } });
+                            });
                           }
                         }}
                       >

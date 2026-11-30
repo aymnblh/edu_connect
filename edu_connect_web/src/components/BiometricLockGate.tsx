@@ -62,6 +62,15 @@ export default function BiometricLockGate({ children }: { children: React.ReactN
     if (isFresh) return false;
     return isBiometricLockEnabledForUser(userId);
   });
+  const [trackedUserId, setTrackedUserId] = useState(userId);
+  if (trackedUserId !== userId) {
+    setTrackedUserId(userId);
+    if (isDemo || !userId || consumeFreshWebSignIn()) {
+      setLocked(false);
+    } else {
+      setLocked(isBiometricLockEnabledForUser(userId));
+    }
+  }
   const [verifying, setVerifying] = useState(false);
   const [error, setError] = useState('');
   const [platformSupported, setPlatformSupported] = useState(false);
@@ -139,7 +148,7 @@ export default function BiometricLockGate({ children }: { children: React.ReactN
   const handleUnlock = async () => {
     const config = readBiometricLockConfig();
     if (!config || config.userId !== userId) {
-      setLocked(false);
+      await handleSwitchAccount();
       return;
     }
     setVerifying(true);
