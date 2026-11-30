@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, refreshAccessToken } from '../lib/api';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { api, markSessionExpired, refreshAccessToken } from '../lib/api';
+import { clearAppQueryCache } from '../lib/queryClient';
 import {
   clearWorkspaceStorage,
+  decodeJwtPayload,
   getInitialActiveRole,
   hasRememberedSessionHint,
   readWorkspaceSessionItem,
@@ -31,11 +33,12 @@ function readWorkspaceSnapshot() {
   const roles = workspaceRolesFromSession(user, token);
   const savedRole = readWorkspaceSessionItem('active_workspace_role');
   const activeRole = getInitialActiveRole(roles, savedRole);
-  if (activeRole && savedRole !== activeRole) {
-    storeWorkspaceSessionItem('active_workspace_role', activeRole);
-  }
+  const claims = decodeJwtPayload(token);
+  const userObj = user && typeof user === 'object' ? (user as { id?: unknown }) : {};
+  const userId = String(userObj.id || claims?.sub || '');
   return {
     token,
+    userId,
     roles,
     activeRole,
   };
@@ -46,6 +49,21 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [isRestoring, setIsRestoring] = useState(
     () => !readWorkspaceSessionItem('access_token') && hasRememberedSessionHint(),
   );
+  const prevUserIdRef = useRef(snapshot.userId);
+
+  useEffect(() => {
+    if (prevUserIdRef.current !== snapshot.userId) {
+      prevUserIdRef.current = snapshot.userId;
+      clearAppQueryCache();
+    }
+  }, [snapshot.userId]);
+
+  useEffect(() => {
+    const savedRole = readWorkspaceSessionItem('active_workspace_role');
+    if (snapshot.activeRole && savedRole !== snapshot.activeRole) {
+      storeWorkspaceSessionItem('active_workspace_role', snapshot.activeRole);
+    }
+  }, [snapshot.activeRole]);
 
   const refreshWorkspace = useCallback(() => {
     setSnapshot(readWorkspaceSnapshot());
@@ -61,6 +79,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       if (!token) {
         if (!cancelled) {
           clearWorkspaceStorage();
+          markSessionExpired();
           setSnapshot(readWorkspaceSnapshot());
           setIsRestoring(false);
         }
@@ -100,6 +119,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         throw new Error('Workspace role is not available for this user.');
       }
       storeWorkspaceSessionItem('active_workspace_role', role);
+      clearAppQueryCache();
       setSnapshot((current) => ({ ...current, activeRole: role }));
       return routeForRole(role);
     },

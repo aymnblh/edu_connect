@@ -176,6 +176,36 @@ export const commonTranslations: TranslationMap = {
     ar: 'حدث خطأ.',
     en: 'Something went wrong.',
   },
+  'common.permissionDenied': {
+    fr: 'Accès refusé. Vous n’avez pas les autorisations nécessaires pour cette action ou cet espace.',
+    ar: 'تم رفض الوصول. ليست لديك الصلاحيات اللازمة لهذا الإجراء أو هذا الفضاء.',
+    en: 'Permission denied. You do not have the required permissions for this action or workspace.',
+  },
+  'common.noResults': {
+    fr: 'Aucun résultat ne correspond à votre recherche.',
+    ar: 'لا توجد نتائج مطابقة لبحثك.',
+    en: 'No results match your search.',
+  },
+  'common.clearFilter': {
+    fr: 'Effacer le filtre',
+    ar: 'مسح التصفية',
+    en: 'Clear filter',
+  },
+  'network.offline': {
+    fr: 'Aucune connexion Internet. Vérifiez votre réseau — vos opérations reprendront dès le retour du signal.',
+    ar: 'لا يوجد اتصال بالإنترنت. تحقق من الشبكة — ستستأنف عملياتك فور عودة الإشارة.',
+    en: 'No internet connection. Check your network — your actions will resume once signal returns.',
+  },
+  'network.slow': {
+    fr: 'Connexion lente détectée. Le chargement peut prendre quelques secondes de plus...',
+    ar: 'تم رصد اتصال بطيء بالشبكة. قد يستغرق التحميل بضع ثوانٍ إضافية...',
+    en: 'Slow network connection detected. Loading may take a few extra seconds...',
+  },
+  'auth.sessionExpired': {
+    fr: 'Votre session a expiré. Veuillez vous reconnecter pour continuer.',
+    ar: 'انتهت صلاحية جلستك. يرجى تسجيل الدخول مرة أخرى للمتابعة.',
+    en: 'Your session has expired. Please sign in again to continue.',
+  },
   'common.important': {
     fr: 'Important',
     ar: 'مهم',

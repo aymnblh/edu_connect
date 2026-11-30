@@ -40,6 +40,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
   void _handleUnauthorized() {
     if (_handlingUnauthorized || state.valueOrNull == null) return;
     _handlingUnauthorized = true;
+    ApiService.sessionExpiredNotice.value = true;
     _ref.read(sessionRestoredFromCacheProvider.notifier).state = false;
     state = const AsyncValue.data(null);
     unawaited(_repo.signOut().whenComplete(() {
@@ -59,6 +60,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
           if (!success && !_repo.lastFailWasNetwork) {
             // Server explicitly rejected the token (e.g. 401) — log out
             if (mounted) {
+              ApiService.sessionExpiredNotice.value = true;
               _ref.read(sessionRestoredFromCacheProvider.notifier).state = false;
               state = const AsyncValue.data(null);
             }

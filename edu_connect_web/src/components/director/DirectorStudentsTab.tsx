@@ -20,6 +20,7 @@ import { api } from '../../lib/api';
 import { downloadStudentTemplate } from '../../lib/downloads';
 import { formatDate, formatDateTime, getApiErrorMessage } from '../../lib/formatters';
 import { useLocale } from '../../lib/i18n';
+import { useConfirm } from '../confirmContextValue';
 import type {
   AddToastFn,
   CopyTextFn,
@@ -56,6 +57,7 @@ export default function DirectorStudentsTab({
   onOpenStudentFile,
 }: DirectorStudentsTabProps) {
   const { t, locale } = useLocale();
+  const { confirm } = useConfirm();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [studentSearch, setStudentSearch] = useState('');
@@ -168,8 +170,9 @@ export default function DirectorStudentsTab({
   });
 
   const resetParentAccess = (parent: LinkedParent) => {
-    if (!window.confirm(t('director.parents.resetConfirm', { name: parent.full_name }))) return;
-    resetParentAccessMutation.mutate(parent);
+    void confirm({ message: t('director.parents.resetConfirm', { name: parent.full_name }), danger: true }).then((ok) => {
+      if (ok) resetParentAccessMutation.mutate(parent);
+    });
   };
 
   const handleStudentImport = (event: ChangeEvent<HTMLInputElement>) => {
@@ -373,7 +376,22 @@ export default function DirectorStudentsTab({
                 ))}
                 {!isLoadingStudents && filteredStudents.length === 0 && (
                   <tr>
-                    <td colSpan={5}>{t('director.students.empty')}</td>
+                    <td colSpan={5}>
+                      {studentSearch.trim().length > 0 && students.length > 0 ? (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                          <span>{t('common.noResults')}</span>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-compact"
+                            onClick={() => setStudentSearch('')}
+                          >
+                            {t('common.clearFilter')}
+                          </button>
+                        </div>
+                      ) : (
+                        t('director.students.empty')
+                      )}
+                    </td>
                   </tr>
                 )}
               </tbody>

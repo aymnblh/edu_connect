@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShieldAlert, GraduationCap, BookOpen, HeartHandshake, ShieldCheck, Eye, Building2, Presentation, Users } from 'lucide-react';
+import { Clock, ShieldAlert, GraduationCap, BookOpen, HeartHandshake, ShieldCheck, Eye, Building2, Presentation, Users } from 'lucide-react';
 import InstallAppButton from '../components/InstallAppButton';
 import LocaleSwitcher from '../components/LocaleSwitcher';
+import NetworkStatusBanner from '../components/NetworkStatusBanner';
 import { useWorkspace } from '../contexts/useWorkspace';
-import { api } from '../lib/api';
+import { api, consumeSessionExpired, SESSION_EXPIRED_EVENT } from '../lib/api';
 import { establishUserSession } from '../lib/authSession';
 import type { DemoRole } from '../lib/demo';
 import { useLocale } from '../lib/i18n';
@@ -17,11 +18,21 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [rememberDevice, setRememberDevice] = useState(readRememberDevicePreference);
   const [error, setError] = useState('');
+  const [sessionExpired, setSessionExpired] = useState(consumeSessionExpired);
   const [loading, setLoading] = useState(false);
   const [demoLoading, setDemoLoading] = useState<DemoRole | null>(null);
   const navigate = useNavigate();
   const { activeRole, hasMultipleRoles, isAuthenticated, refreshWorkspace, routeForActiveRole } = useWorkspace();
   const { t } = useLocale();
+
+  useEffect(() => {
+    const onExpired = () => {
+      consumeSessionExpired();
+      setSessionExpired(true);
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+  }, []);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -37,8 +48,30 @@ export default function Login() {
   });
 
   const showError = (err: unknown) => {
-    const detail = isAxiosError(err) ? err.response?.data?.detail : null;
-    setError(typeof detail === 'string' ? detail : detail?.message || t('auth.connectionError'));
+    if (isAxiosError(err)) {
+      if (!err.response && typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setError(t('network.offline'));
+        return;
+      }
+      if (err.code === 'ECONNABORTED') {
+        setError(t('network.slow'));
+        return;
+      }
+      const detail = err.response?.data?.detail;
+      if (typeof detail === 'string') {
+        setError(detail);
+        return;
+      }
+      if (detail?.message) {
+        setError(detail.message);
+        return;
+      }
+      if (err.response?.status === 403) {
+        setError(t('common.permissionDenied'));
+        return;
+      }
+    }
+    setError(t('auth.connectionError'));
   };
 
   const completeSignIn = async (
@@ -57,6 +90,7 @@ export default function Login() {
   const handleLogin = async (event: React.FormEvent) => {
     event.preventDefault();
     setError('');
+    setSessionExpired(false);
     setLoading(true);
 
     try {
@@ -163,6 +197,15 @@ export default function Login() {
             <h2 className="login-title">{t('login.title')}</h2>
             <p className="login-subtitle">{t('login.subtitle')}</p>
           </div>
+
+          <NetworkStatusBanner />
+
+          {sessionExpired && !error && (
+            <div className="demo-banner demo-banner--alert animate-fade-in" role="status">
+              <Clock size={18} className="login-error-icon" />
+              <span>{t('auth.sessionExpired')}</span>
+            </div>
+          )}
 
           {error && (
             <div className="login-error animate-fade-in" role="alert">

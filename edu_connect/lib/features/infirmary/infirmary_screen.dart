@@ -131,6 +131,41 @@ class _InfirmaryScreenState extends ConsumerState<InfirmaryScreen> {
                         .where((s) => s.matches(_query))
                         .where((s) => !_onlyAlerts || s.alert != null)
                         .toList();
+                    if (visible.isEmpty) {
+                      final hasFilter = _query.trim().isNotEmpty || _onlyAlerts;
+                      return Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                hasFilter
+                                    ? Icons.search_off_outlined
+                                    : Icons.people_outline,
+                                size: 48,
+                                color: Theme.of(context).hintColor,
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                hasFilter ? text.noResults : text.noStudents,
+                                textAlign: TextAlign.center,
+                              ),
+                              if (hasFilter) ...[
+                                const SizedBox(height: 12),
+                                OutlinedButton(
+                                  onPressed: () => setState(() {
+                                    _query = '';
+                                    _onlyAlerts = false;
+                                  }),
+                                  child: Text(text.clearFilter),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      );
+                    }
                     return RefreshIndicator(
                       onRefresh: () =>
                           ref.refresh(infirmaryStudentsProvider.future),
@@ -282,4 +317,14 @@ class _IText {
       'تُنشأ البطاقات وتُعدَّل من نسخة الويب.',
       'Les fiches se creent et se modifient depuis la version web.',
       'Sheets are created and edited from the web version.');
+  String get noStudents => pick(
+      'لا يوجد تلاميذ مسجلون حالياً.',
+      'Aucun élève enregistré pour le moment.',
+      'No students registered yet.');
+  String get noResults => pick(
+      'لا توجد نتائج مطابقة لبحثك.',
+      'Aucun résultat ne correspond à votre recherche.',
+      'No results match your search.');
+  String get clearFilter =>
+      pick('مسح التصفية', 'Effacer le filtre', 'Clear filter');
 }

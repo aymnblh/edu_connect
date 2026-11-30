@@ -1,4 +1,5 @@
 import 'dart:async' show unawaited;
+import 'package:flutter/foundation.dart' show FlutterError, PlatformDispatcher, kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -14,10 +15,24 @@ import 'core/providers/theme_provider.dart';
 import 'core/widgets/adaptive_scroll_behavior.dart';
 import 'core/widgets/app_lock_gate.dart';
 import 'core/widgets/demo_banner.dart';
+import 'core/widgets/network_status_banner.dart';
 import 'features/auth/presentation/providers/app_lock_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  FlutterError.onError = (FlutterErrorDetails details) {
+    FlutterError.presentError(details);
+    if (kDebugMode) {
+      debugPrint('[FlutterError] ${details.exceptionAsString()}');
+    }
+  };
+  PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+    if (kDebugMode) {
+      debugPrint('[PlatformError] $error\n$stack');
+    }
+    return true;
+  };
 
   // Initialize Private Backend Service (Dio)
   ApiService.instance.initialize();
@@ -108,7 +123,9 @@ class _WaselEduAppState extends ConsumerState<WaselEduApp>
           behavior: HitTestBehavior.translucent,
           onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
           child: AppLockGate(
-            child: DemoBanner(child: child ?? const SizedBox.shrink()),
+            child: NetworkStatusBanner(
+              child: DemoBanner(child: child ?? const SizedBox.shrink()),
+            ),
           ),
         );
       },

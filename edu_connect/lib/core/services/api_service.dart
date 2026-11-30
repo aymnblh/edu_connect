@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,16 +13,56 @@ class ApiService {
   ApiService._();
   static final ApiService instance = ApiService._();
   static final ValueNotifier<int> unauthorizedEvents = ValueNotifier<int>(0);
+  static final ValueNotifier<bool> isOffline = ValueNotifier<bool>(false);
+  static final ValueNotifier<bool> isSlowNetwork = ValueNotifier<bool>(false);
+  static final ValueNotifier<bool> sessionExpiredNotice =
+      ValueNotifier<bool>(false);
+  static final ValueNotifier<String?> permissionDeniedNotice =
+      ValueNotifier<String?>(null);
 
   late final Dio _dio;
   final _storage = appSecureStorage;
   static const Duration _preRequestTimeout = Duration(seconds: 2);
+  static const Duration _slowRequestThreshold = Duration(seconds: 4);
+  final Set<RequestOptions> _activeSlowRequests = <RequestOptions>{};
+  Timer? _slowNoticeDecayTimer;
   Future<String?>? _refreshFuture;
   bool lastRefreshFailedByNetwork = false;
   bool _sessionSignedOut = false;
 
+  void _startSlowTimer(RequestOptions options) {
+    _clearSlowTimer(options);
+    options.extra['_slowTimer'] = Timer(_slowRequestThreshold, () {
+      _activeSlowRequests.add(options);
+      _slowNoticeDecayTimer?.cancel();
+      isSlowNetwork.value = true;
+    });
+  }
+
+  void _clearSlowTimer(RequestOptions options) {
+    final timer = options.extra.remove('_slowTimer');
+    if (timer is Timer) {
+      timer.cancel();
+    }
+    if (_activeSlowRequests.remove(options) && _activeSlowRequests.isEmpty) {
+      isSlowNetwork.value = false;
+    }
+  }
+
+  void _flagTimeoutAsSlowNetwork() {
+    isSlowNetwork.value = true;
+    _slowNoticeDecayTimer?.cancel();
+    _slowNoticeDecayTimer = Timer(const Duration(seconds: 6), () {
+      if (_activeSlowRequests.isEmpty) {
+        isSlowNetwork.value = false;
+      }
+    });
+  }
+
   void markSignedIn() {
     _sessionSignedOut = false;
+    sessionExpiredNotice.value = false;
+    permissionDeniedNotice.value = null;
   }
 
   void markSignedOut() {
@@ -108,9 +149,9 @@ class ApiService {
 
     _dio = Dio(BaseOptions(
       baseUrl: AppConstants.apiBaseUrl,
-      connectTimeout: const Duration(seconds: 8),
-      receiveTimeout: const Duration(seconds: 10),
-      sendTimeout: const Duration(seconds: 8),
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 20),
+      sendTimeout: const Duration(seconds: 15),
       headers: {'Content-Type': 'application/json'},
     ));
     configureTlsPinning(_dio);
@@ -118,6 +159,7 @@ class ApiService {
     // Inject Headers before every request
     _dio.interceptors.add(InterceptorsWrapper(
       onRequest: (options, handler) async {
+        _startSlowTimer(options);
         // 1. Audit Headers
         final device = await _getDeviceAuditInfo();
         options.headers['X-Device-Id'] = device['id'];
@@ -135,18 +177,42 @@ class ApiService {
 
         handler.next(options);
       },
+      onResponse: (response, handler) {
+        _clearSlowTimer(response.requestOptions);
+        if (isOffline.value) {
+          isOffline.value = false;
+        }
+        handler.next(response);
+      },
       onError: (err, handler) async {
-        // Handle 403 password_setup_required
-        if (err.response?.statusCode == 403) {
+        _clearSlowTimer(err.requestOptions);
+
+        if (err.type == DioExceptionType.connectionTimeout ||
+            err.type == DioExceptionType.receiveTimeout ||
+            err.type == DioExceptionType.sendTimeout) {
+          _flagTimeoutAsSlowNetwork();
+        } else if (err.type == DioExceptionType.connectionError ||
+            (err.response == null && err.type != DioExceptionType.cancel)) {
+          isOffline.value = true;
+        } else if (err.response != null && isOffline.value) {
+          isOffline.value = false;
+        }
+
+        if (err.response?.statusCode == 403 &&
+            !_isAuthEndpoint(err.requestOptions.path)) {
           final data = err.response?.data;
           final detail = data is Map ? data['detail'] : null;
-          if (detail is Map && detail['code'] == 'password_setup_required') {
-            // This will be caught by the UI/Repository to redirect
-          }
+          final msg = detail is String
+              ? detail
+              : (detail is Map && detail['message'] is String
+                  ? detail['message'] as String
+                  : '');
+          permissionDeniedNotice.value = msg;
         }
 
         if (err.response?.statusCode == 401 &&
             !_isAuthEndpoint(err.requestOptions.path) &&
+            err.requestOptions.data is! FormData &&
             err.requestOptions.extra['_skipAuthRefresh'] != true &&
             err.requestOptions.extra['_retried'] != true) {
           final newToken = await refreshAccessToken();
@@ -162,6 +228,7 @@ class ApiService {
               return;
             }
           } else if (!lastRefreshFailedByNetwork && !_sessionSignedOut) {
+            sessionExpiredNotice.value = true;
             unauthorizedEvents.value++;
           }
         }
@@ -223,6 +290,7 @@ class ApiService {
 
   static bool _isAuthEndpoint(String path) {
     return path.startsWith('/auth/login') ||
+        path.startsWith('/auth/demo-login') ||
         path.startsWith('/auth/refresh') ||
         path.startsWith('/auth/logout') ||
         path.startsWith('/auth/set-password') ||

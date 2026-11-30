@@ -6,6 +6,7 @@ import { Menu } from 'lucide-react';
 import BiometricLockGate from './BiometricLockGate';
 import DemoBanner from './DemoBanner';
 import ImpersonationBanner from './ImpersonationBanner';
+import NetworkStatusBanner from './NetworkStatusBanner';
 import Sidebar from './Sidebar';
 
 export default function AuthenticatedLayout() {
@@ -124,6 +125,7 @@ export default function AuthenticatedLayout() {
         
         {/* Content Canvas */}
         <main id="main-content" className="layout-content-wrapper">
+          <NetworkStatusBanner />
           <ImpersonationBanner />
           <DemoBanner />
           <Outlet />

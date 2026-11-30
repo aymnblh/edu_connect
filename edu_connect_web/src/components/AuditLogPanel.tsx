@@ -218,7 +218,22 @@ export default function AuditLogPanel({ people }: AuditLogPanelProps) {
       {error && <p className="dashboard-section-copy" role="alert">{error}</p>}
 
       {logQuery.isLoading && <p className="dashboard-section-copy">{t('common.loading')}</p>}
-      {!logQuery.isLoading && events.length === 0 && <p className="dashboard-section-copy">{t('audit.empty')}</p>}
+      {!logQuery.isLoading && events.length === 0 && (
+        filters.category || filters.actorId || filters.from || filters.to || filters.technical ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginTop: '0.75rem' }}>
+            <p className="dashboard-section-copy" style={{ margin: 0 }}>{t('common.noResults')}</p>
+            <button
+              type="button"
+              className="btn btn-secondary btn-compact"
+              onClick={() => setFilters({ category: '', actorId: '', from: '', to: '', technical: false })}
+            >
+              {t('common.clearFilter')}
+            </button>
+          </div>
+        ) : (
+          <p className="dashboard-section-copy">{t('audit.empty')}</p>
+        )
+      )}
       {events.length > 0 && (
         <div className="premium-table-wrapper">
           <table className="premium-table">

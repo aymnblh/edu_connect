@@ -416,6 +416,18 @@ textarea.form-input {
 .demo-banner--alert {
   border-color: #B45309;
   background: #FEF3C7;
+  color: #78350F;
+}
+
+.demo-banner--danger {
+  border-color: #DC2626;
+  background: #FEE2E2;
+  color: #991B1B;
+}
+
+.system-status-stack {
+  display: grid;
+  gap: 0.5rem;
 }
 
 .demo-banner-text {

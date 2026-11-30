@@ -1,7 +1,16 @@
+import { useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
 import RoleSelectorModal from './RoleSelectorModal';
 import { useWorkspace } from '../contexts/useWorkspace';
+import { markPermissionDenied } from '../lib/api';
 import { routeForRole, type WorkspaceRole } from '../lib/workspace';
+
+function PermissionRedirect({ to }: { to: string }) {
+  useEffect(() => {
+    markPermissionDenied();
+  }, []);
+  return <Navigate to={to} replace />;
+}
 
 export default function WorkspaceRoute({
   role,
@@ -22,7 +31,7 @@ export default function WorkspaceRoute({
   }
 
   if (!allowedRoles.some((allowedRole) => roles.includes(allowedRole))) {
-    return <Navigate to={routeForActiveRole()} replace />;
+    return <PermissionRedirect to={routeForActiveRole()} />;
   }
 
   if (hasMultipleRoles && !activeRole) {
@@ -34,7 +43,7 @@ export default function WorkspaceRoute({
   }
 
   if (!allowedRoles.includes(activeRole)) {
-    return <Navigate to={routeForRole(activeRole)} replace />;
+    return <PermissionRedirect to={routeForRole(activeRole)} />;
   }
 
   return <>{children}</>;

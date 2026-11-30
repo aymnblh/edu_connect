@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import '../../../../core/services/api_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/validators.dart';
 import '../providers/auth_provider.dart';
@@ -35,6 +36,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final l10n = AppLocalizations.of(context)!;
     if (!_formKey.currentState!.validate()) return;
     FocusManager.instance.primaryFocus?.unfocus();
+    ApiService.sessionExpiredNotice.value = false;
     setState(() => _isLoading = true);
 
     try {
@@ -68,6 +70,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     // The router leaves this screen as soon as the session opens.
     final messenger = ScaffoldMessenger.of(context);
     final readOnly = _DText.of(context).readOnly;
+    ApiService.sessionExpiredNotice.value = false;
     setState(() => _isLoading = true);
     try {
       await ref.read(authNotifierProvider.notifier).demoLogin(role);
@@ -257,7 +260,57 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           color: colors.subtitleText,
                         ),
                       ).animate().fadeIn(delay: 150.ms),
-                      const SizedBox(height: 40),
+                      const SizedBox(height: 24),
+                      ValueListenableBuilder<bool>(
+                        valueListenable: ApiService.sessionExpiredNotice,
+                        builder: (context, expired, _) {
+                          if (!expired) return const SizedBox(height: 16);
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 20),
+                            child: Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: colors.warningAmber.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: colors.warningAmber.withValues(alpha: 0.45),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.timer_off_outlined,
+                                    size: 20,
+                                    color: colors.warningAmber,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      _DText.of(context).sessionExpired,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: colorScheme.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    icon: Icon(
+                                      Icons.close,
+                                      size: 16,
+                                      color: colors.subtitleText,
+                                    ),
+                                    onPressed: () =>
+                                        ApiService.sessionExpiredNotice.value =
+                                            false,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
 
                       AutofillGroup(
                         child: Form(
@@ -547,4 +600,8 @@ class _DText {
       'عرض تجريبي: يمكنك الاطلاع على كل شيء، ولا يُحفظ أي شيء.',
       "Demo : tout est consultable, rien n'est enregistre.",
       'Demo: you can look at everything; nothing is saved.');
+  String get sessionExpired => pick(
+      'انتهت صلاحية جلستك. يرجى تسجيل الدخول مرة أخرى للمتابعة.',
+      'Votre session a expiré. Veuillez vous reconnecter pour continuer.',
+      'Your session has expired. Please sign in again to continue.');
 }

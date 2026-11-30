@@ -1,7 +1,9 @@
-// No material.dart needed — GoRouter handles navigation without it
-import 'package:flutter/foundation.dart';
+// Keep GoRouter's errorBuilder independent without pulling heavy screens.
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../services/api_service.dart';
+import '../../features/auth/data/models/user_model.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
 import '../../features/auth/presentation/screens/splash_screen.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
@@ -48,21 +50,49 @@ import '../../features/schedule/presentation/screens/schedule_screen.dart';
 import '../../features/system/presentation/screens/director_dashboard_screen.dart';
 import '../../features/class/presentation/screens/class_management_screen.dart';
 
+String _homeRouteFor(UserModel? user) {
+  if (user?.isSystemAdmin ?? false) return '/superadmin';
+  if (user?.isNurse ?? false) return '/infirmary';
+  if (user?.isCanteen ?? false) return '/canteen';
+  if (user?.isDriver ?? false) return '/transport';
+  if (user?.isAdmin ?? false) return '/dashboard';
+  return '/classes';
+}
+
 final appRouterProvider = Provider<GoRouter>((ref) {
   final authStateNotifier = ValueNotifier(ref.read(authNotifierProvider));
 
   ref.listen(authNotifierProvider, (_, next) {
     authStateNotifier.value = next;
   });
+  ref.onDispose(authStateNotifier.dispose);
 
   return GoRouter(
     initialLocation: '/splash',
     refreshListenable: authStateNotifier,
+    errorBuilder: (context, state) => Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.explore_off_outlined, size: 48),
+            const SizedBox(height: 12),
+            Text(state.uri.toString()),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: () => context.go('/splash'),
+              child: const Text('Accueil'),
+            ),
+          ],
+        ),
+      ),
+    ),
     redirect: (context, state) {
       final authState = authStateNotifier.value;
       final isLoading = authState.isLoading;
       final hasError = authState.hasError;
-      final isLoggedIn = authState.valueOrNull != null;
+      final user = authState.valueOrNull;
+      final isLoggedIn = user != null;
       final location = state.matchedLocation;
 
       // Auth routes that don't require being logged in
@@ -75,6 +105,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           location == '/login-code' ||
           location == '/complete-profile' ||
           location == '/policies' ||
+          location == '/school-registration' ||
           location == '/create-school';
 
       // During initial startup loading, protect only non-auth routes.
@@ -84,15 +115,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // Auth finished (data or error) — leave the splash screen
       if (!isLoading && location == '/splash') {
         if (hasError) return '/login';
-        if (isLoggedIn) {
-          final user = authState.valueOrNull;
-          if (user?.isSystemAdmin ?? false) return '/superadmin';
-          if (user?.isNurse ?? false) return '/infirmary';
-          if (user?.isCanteen ?? false) return '/canteen';
-          if (user?.isDriver ?? false) return '/transport';
-          if (user?.isAdmin ?? false) return '/dashboard';
-          return '/classes';
-        }
+        if (isLoggedIn) return _homeRouteFor(user);
         return '/login';
       }
 
@@ -104,44 +127,48 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           isLoggedIn &&
           (location == '/login' ||
               location == '/register' ||
+              location == '/school-registration' ||
               location == '/create-school')) {
-        final user = authState.valueOrNull;
-        if (user?.isSystemAdmin ?? false) return '/superadmin';
-        if (user?.isNurse ?? false) return '/infirmary';
-        if (user?.isCanteen ?? false) return '/canteen';
-        if (user?.isDriver ?? false) return '/transport';
-        if (user?.isAdmin ?? false) return '/dashboard';
-        return '/classes';
+        return _homeRouteFor(user);
       }
 
-      // Single-purpose accounts only reach their own area (the API refuses the rest).
-      if (!isLoading &&
-          (authState.valueOrNull?.isNurse ?? false) &&
-          !isAuthRoute &&
-          !const {'/infirmary', '/notifications', '/profile'}
-              .contains(location)) {
-        return '/infirmary';
-      }
-      if (!isLoading &&
-          (authState.valueOrNull?.isCanteen ?? false) &&
-          !isAuthRoute &&
-          !const {'/canteen', '/notifications', '/profile'}.contains(location)) {
-        return '/canteen';
-      }
-      if (!isLoading &&
-          (authState.valueOrNull?.isDriver ?? false) &&
-          !isAuthRoute &&
-          !const {'/transport', '/notifications', '/profile'}
-              .contains(location)) {
-        return '/transport';
-      }
-
-      if (!isLoading &&
-          isLoggedIn &&
-          (location.startsWith('/admin-tools') ||
-              location.startsWith('/director/')) &&
-          !(authState.valueOrNull?.isAdmin ?? false)) {
-        return '/classes';
+      // Role-based route guards (complementing server-side RBAC).
+      if (!isLoading && isLoggedIn) {
+        if (user.isNurse &&
+            !isAuthRoute &&
+            !const {'/infirmary', '/notifications', '/profile'}
+                .contains(location)) {
+          return '/infirmary';
+        }
+        if (user.isCanteen &&
+            !isAuthRoute &&
+            !const {'/canteen', '/notifications', '/profile'}
+                .contains(location)) {
+          return '/canteen';
+        }
+        if (user.isDriver &&
+            !isAuthRoute &&
+            !const {'/transport', '/notifications', '/profile'}
+                .contains(location)) {
+          return '/transport';
+        }
+        if (location.startsWith('/superadmin') && !user.isSystemAdmin) {
+          ApiService.permissionDeniedNotice.value = '';
+          return _homeRouteFor(user);
+        }
+        if ((location == '/dashboard' ||
+                location == '/linking-hub' ||
+                location.startsWith('/admin-tools') ||
+                location.startsWith('/director/') ||
+                RegExp(r'^/class/[^/]+/manage$').hasMatch(location)) &&
+            !user.isAdmin) {
+          ApiService.permissionDeniedNotice.value = '';
+          return _homeRouteFor(user);
+        }
+        if (location == '/infirmary' && !user.isNurse && !user.isAdmin) {
+          ApiService.permissionDeniedNotice.value = '';
+          return _homeRouteFor(user);
+        }
       }
 
       return null;

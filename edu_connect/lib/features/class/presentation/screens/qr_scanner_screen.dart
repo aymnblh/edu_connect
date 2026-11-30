@@ -104,6 +104,10 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
           MobileScanner(
             controller: _controller,
             onDetect: _onDetect,
+            errorBuilder: (context, error) => _ScannerPermissionError(
+              error: error,
+              onRetry: () => _controller.start(),
+            ),
           ),
 
           // 2. Semi-transparent overlay with clear hole
@@ -207,6 +211,91 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                 BorderRadiusDirectional.only(topStart: Radius.circular(8)),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ScannerPermissionError extends StatelessWidget {
+  final MobileScannerException error;
+  final VoidCallback onRetry;
+
+  const _ScannerPermissionError({
+    required this.error,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final code = Localizations.localeOf(context).languageCode;
+    String pick(String ar, String fr, String en) =>
+        code == 'ar' ? ar : (code == 'fr' ? fr : en);
+    final isPermissionDenied =
+        error.errorCode == MobileScannerErrorCode.permissionDenied;
+
+    final title = isPermissionDenied
+        ? pick(
+            'تم رفض إذن الكاميرا',
+            'Accès à la caméra refusé',
+            'Camera permission denied',
+          )
+        : pick(
+            'الكاميرا غير متاحة',
+            'Caméra indisponible',
+            'Camera unavailable',
+          );
+
+    final body = isPermissionDenied
+        ? pick(
+            'يرجى السماح بالوصول إلى الكاميرا من إعدادات الجهاز لمسح رمز QR، أو استخدم رمز PIN اليدوي.',
+            'Autorisez l’accès à la caméra dans les réglages de votre appareil pour scanner le QR code, ou utilisez le code PIN.',
+            'Please allow camera access in your device settings to scan the QR code, or use manual PIN entry.',
+          )
+        : pick(
+            'تعذر تشغيل الكاميرا على هذا الجهاز. يمكنك إدخال رمز PIN يدوياً.',
+            'Impossible de démarrer la caméra sur cet appareil. Vous pouvez saisir le code PIN manuellement.',
+            'Could not start the camera on this device. You can enter the PIN code manually.',
+          );
+
+    return Container(
+      color: _scannerDark,
+      padding: const EdgeInsets.symmetric(horizontal: 32),
+      alignment: Alignment.center,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.no_photography_outlined,
+            color: _scannerLight,
+            size: 56,
+          ),
+          const SizedBox(height: 16),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: _scannerLight,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            body,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: _scannerLight.withValues(alpha: 0.8),
+              fontSize: 14,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 20),
+          ElevatedButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh),
+            label: Text(pick('إعادة المحاولة', 'Réessayer', 'Retry')),
+          ),
+        ],
       ),
     );
   }
