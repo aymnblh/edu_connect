@@ -79,29 +79,21 @@ const FAQ_ITEMS = [
   { key: 'faq5', qKey: 'pricing.faq.q5', aKey: 'pricing.faq.a5' },
 ] as const;
 
-const MINIMUM_ANNUAL_DZD = 180_000;
+const ANNUAL_PRICE_PER_STUDENT_DZD = 3_000;
 
-/** Progressive tiered annual pricing (no cliff effect) with a 180,000 DZD minimum floor. */
+/** Flat all-inclusive annual pricing: 3,000 DZD / student / year. */
 function computePricingEstimate(studentCount: number) {
-  const tier1Count = Math.min(studentCount, 150);
-  const tier2Count = Math.min(Math.max(studentCount - 150, 0), 250);
-  const tier3Count = Math.max(studentCount - 400, 0);
-
-  const rawAnnual = tier1Count * 2000 + tier2Count * 1700 + tier3Count * 1400;
-  const annualTotal = Math.max(MINIMUM_ANNUAL_DZD, rawAnnual);
-  const perStudentMonth = Math.round(annualTotal / studentCount / 12);
-
-  let tierKey = 'pricing.sim.tier.essential';
-  if (studentCount > 400) {
-    tierKey = 'pricing.sim.tier.campus';
-  } else if (studentCount > 150) {
-    tierKey = 'pricing.sim.tier.growth';
-  }
+  const annualTotal = studentCount * ANNUAL_PRICE_PER_STUDENT_DZD;
+  const trimesterTotal = Math.round(annualTotal / 3);
+  const perStudentMonth = Math.round(ANNUAL_PRICE_PER_STUDENT_DZD / 12);
+  const perStudentTrimester = Math.round(ANNUAL_PRICE_PER_STUDENT_DZD / 3);
 
   return {
     annualTotal,
+    trimesterTotal,
     perStudentMonth,
-    tierKey,
+    perStudentTrimester,
+    tierKey: 'pricing.sim.tier.unified' as const,
   };
 }
 
@@ -178,13 +170,16 @@ export function PricingSimulatorCard({ id }: { id?: string }) {
   const [studentCount, setStudentCount] = useState(200);
 
   const estimate = useMemo(() => {
-    const { annualTotal, perStudentMonth, tierKey } = computePricingEstimate(studentCount);
+    const { annualTotal, trimesterTotal, perStudentMonth, perStudentTrimester, tierKey } =
+      computePricingEstimate(studentCount);
     const numberLocale = locale === 'ar' ? 'ar-DZ' : locale === 'en' ? 'en-US' : 'fr-FR';
     const currencyLabel = locale === 'ar' ? 'دج' : locale === 'en' ? 'DZD' : 'DA';
     return {
       tierKey,
       annualFormatted: `${new Intl.NumberFormat(numberLocale).format(annualTotal)} ${currencyLabel}`,
+      trimesterFormatted: `${new Intl.NumberFormat(numberLocale).format(trimesterTotal)} ${currencyLabel}`,
       monthlyPerStudent: new Intl.NumberFormat(numberLocale).format(perStudentMonth),
+      trimesterPerStudent: new Intl.NumberFormat(numberLocale).format(perStudentTrimester),
     };
   }, [locale, studentCount]);
 
@@ -237,7 +232,15 @@ export function PricingSimulatorCard({ id }: { id?: string }) {
           <div className="pricing-sim-amount">
             <span>{t('pricing.sim.annualEstimate')}</span>
             <strong>{estimate.annualFormatted}</strong>
-            <small>{t('pricing.sim.perStudentMonth', { monthly: estimate.monthlyPerStudent })}</small>
+            <small>
+              {t('pricing.sim.perStudentMonth', {
+                monthly: estimate.monthlyPerStudent,
+                trimester: estimate.trimesterPerStudent,
+              })}
+            </small>
+            <small>
+              {t('pricing.sim.trimesterEstimate', { amount: estimate.trimesterFormatted })}
+            </small>
           </div>
         </div>
 
