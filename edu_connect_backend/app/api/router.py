@@ -19,6 +19,7 @@ from app.modules.schools.routers import branding, director_views, setup
 from app.modules.reports.routers import monthly
 from app.modules.canteen.routers import canteen
 from app.modules.transport.routers import transport
+from app.modules.campus.routers import campus
 
 api_router = APIRouter()
 
@@ -70,6 +71,7 @@ api_router.include_router(finance.router)
 # Optional modules (switched on per school)
 api_router.include_router(canteen.router)
 api_router.include_router(transport.router)
+api_router.include_router(campus.router)
 
 # Security & Audit
 api_router.include_router(security.router)

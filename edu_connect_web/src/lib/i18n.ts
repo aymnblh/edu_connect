@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { academicsTranslations } from './locales/academics';
+import { campusTranslations } from './locales/campus';
 import { commonTranslations } from './locales/common';
 import { directorTranslations } from './locales/director';
 import { directorReportsTranslations } from './locales/directorReports';
@@ -19,6 +20,7 @@ export const translations: TranslationMap = {
   ...directorTranslations,
   ...directorReportsTranslations,
   ...academicsTranslations,
+  ...campusTranslations,
   ...parentTranslations,
   ...servicesTranslations,
 };

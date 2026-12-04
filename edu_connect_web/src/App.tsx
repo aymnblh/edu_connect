@@ -26,6 +26,7 @@ const CanteenDashboard = lazy(() => import('./pages/CanteenDashboard'));
 const DriverDashboard = lazy(() => import('./pages/DriverDashboard'));
 const VerifyReportCard = lazy(() => import('./pages/VerifyReportCard'));
 const Pricing = lazy(() => import('./pages/Pricing'));
+const CampusHub = lazy(() => import('./pages/CampusHub'));
 
 function PageLoader() {
   const { t } = useLocale();
@@ -99,6 +100,18 @@ function App() {
                 <Route path="/transport/driver" element={<PageTransition><WorkspaceRoute role="driver"><DriverDashboard /></WorkspaceRoute></PageTransition>} />
                 <Route path="/parent/dashboard" element={<PageTransition><WorkspaceRoute role="parent"><ParentDashboard /></WorkspaceRoute></PageTransition>} />
               </Route>
+
+              {/* Dedicated full-page Wasel Campus Hub */}
+              <Route
+                path="/campus"
+                element={
+                  <PageTransition>
+                    <WorkspaceRoute role={['system_admin', 'principal', 'secretary', 'teacher', 'parent']}>
+                      <CampusHub />
+                    </WorkspaceRoute>
+                  </PageTransition>
+                }
+              />
 
               {/* Fallback */}
               <Route path="*" element={<Navigate to="/login" replace />} />

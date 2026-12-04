@@ -76,6 +76,16 @@ export const academicsTranslations: TranslationMap = {
     ar: 'حدث',
     en: 'Event',
   },
+  'announcements.category.partnership': {
+    fr: 'Partenariat',
+    ar: 'شراكة',
+    en: 'Partnership',
+  },
+  'announcements.partnershipAudience': {
+    fr: 'Enseignants et parents d\'élèves inscrits dans l\'école',
+    ar: 'الأساتذة وأولياء التلاميذ المسجلين في المؤسسة',
+    en: 'Teachers and parents with enrolled children in this school',
+  },
   'announcements.startsOn': {
     fr: 'Date',
     ar: 'التاريخ',
@@ -1341,6 +1351,16 @@ export const academicsTranslations: TranslationMap = {
     ar: 'امسح للتحقق من صحة هذا الكشف.',
     en: 'Scan to check this report card is genuine.',
   },
+  'schedule.yearFixed': {
+    fr: 'Planning fixe — Toute l\'année',
+    ar: 'جدول ثابت — طوال السنة',
+    en: 'Fixed timetable — Full year',
+  },
+  'schedule.yearFixedHint': {
+    fr: 'Même emploi du temps chaque semaine toute l\'année scolaire, sauf absence ou remplacement.',
+    ar: 'نفس البرنامج كل أسبوع طوال السنة الدراسية، باستثناء الغياب أو الحصة التعويضية.',
+    en: 'Same weekly schedule all school year, except reported absences or replacements.',
+  },
   'schedule.trimesterFixedNamed': {
     fr: 'Planning fixe — {name}',
     ar: 'جدول ثابت — {name}',
@@ -1587,9 +1607,9 @@ export const academicsTranslations: TranslationMap = {
     en: 'Class timetables',
   },
   'schedule.director.copy': {
-    fr: 'Organisez le planning hebdomadaire fixe par trimestre avec couleurs par matière et gestion des remplacements.',
-    ar: 'نظموا الجدول الأسبوعي الثابت لكل فصل بألوان المواد وإدارة الحصص التعويضية.',
-    en: 'Manage each class\'s fixed trimester timetable with subject colors and replacement sessions.',
+    fr: 'Organisez le planning hebdomadaire fixe pour tout le trimestre ou toute l\'année, avec couleurs par matière et gestion des remplacements.',
+    ar: 'نظموا الجدول الأسبوعي الثابت لكل فصل أو طوال السنة الدراسية بألوان المواد وإدارة الحصص التعويضية.',
+    en: 'Manage each class\'s fixed weekly timetable for the whole term or full year, with subject colors and replacement sessions.',
   },
   'schedule.director.addSlot': {
     fr: 'Ajouter un créneau',
@@ -1605,6 +1625,36 @@ export const academicsTranslations: TranslationMap = {
     fr: 'Nouveau créneau',
     ar: 'حصة جديدة',
     en: 'New slot',
+  },
+  'schedule.director.recurrenceLabel': {
+    fr: 'Répétition du planning',
+    ar: 'تكرار الجدول',
+    en: 'Timetable recurrence',
+  },
+  'schedule.director.modeYear': {
+    fr: 'Toute l\'année',
+    ar: 'طوال السنة',
+    en: 'Full year',
+  },
+  'schedule.director.modeTrimester': {
+    fr: 'Par trimestre',
+    ar: 'حسب الفصل',
+    en: 'Per term',
+  },
+  'schedule.director.applyYearAction': {
+    fr: 'Répéter toute l\'année',
+    ar: 'تطبيق على كامل السنة',
+    en: 'Repeat all year',
+  },
+  'schedule.director.applyYearConfirm': {
+    fr: 'Appliquer ce planning hebdomadaire à toute l\'année scolaire ? Il se répétera automatiquement chaque semaine sur tous les trimestres.',
+    ar: 'تطبيق هذا الجدول الأسبوعي على كامل السنة الدراسية؟ سيتكرر تلقائيا كل أسبوع في جميع الفصول.',
+    en: 'Apply this weekly timetable to the full school year? It will automatically repeat every week across all terms.',
+  },
+  'schedule.director.copyAllTrimesters': {
+    fr: 'Tous les autres trimestres',
+    ar: 'جميع الفصول الأخرى',
+    en: 'All other terms',
   },
   'schedule.director.trimesterFilter': {
     fr: 'Trimestre affiché',
@@ -1745,5 +1795,10 @@ export const academicsTranslations: TranslationMap = {
     fr: '{count} créneau(x) copié(s) vers le trimestre cible.',
     ar: 'تم نسخ {count} حصة إلى الفصل المحدد.',
     en: '{count} slot(s) copied to the target term.',
+  },
+  'schedule.toast.appliedToYear': {
+    fr: '{count} créneau(x) appliqué(s) à toute l\'année scolaire.',
+    ar: 'تم تطبيق {count} حصة على كامل السنة الدراسية.',
+    en: '{count} slot(s) applied to the full school year.',
   },
 };

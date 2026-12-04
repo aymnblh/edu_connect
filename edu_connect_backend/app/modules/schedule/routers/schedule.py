@@ -7,7 +7,7 @@ and session cancellations with optional replacement dates.
 import re
 import uuid
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, field_validator, model_validator
@@ -292,11 +292,28 @@ class SlotOut(BaseModel):
 
 class CopyTrimesterRequest(BaseModel):
     source_semester_id: Optional[str] = None
-    target_semester_id: str
+    target_semester_id: Optional[str] = None
+    target_all_trimesters: bool = False
+
+    @model_validator(mode="after")
+    def valid_target(self):
+        if not self.target_all_trimesters and not self.target_semester_id:
+            raise ValueError("Choisissez un trimestre cible ou tous les trimestres.")
+        return self
 
 
 class CopyTrimesterResponse(BaseModel):
     copied: int
+    slots: list[SlotOut]
+
+
+class ApplyYearRequest(BaseModel):
+    source_semester_id: Optional[str] = None
+
+
+class ApplyYearResponse(BaseModel):
+    updated: int
+    removed_duplicates: int
     slots: list[SlotOut]
 
 
@@ -623,6 +640,7 @@ async def create_slot(
 @router.get("/my", response_model=list[SlotOut])
 async def get_my_teacher_schedule(
     semester_id: Optional[str] = None,
+    scope: Optional[Literal["all", "year"]] = None,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -637,7 +655,9 @@ async def get_my_teacher_schedule(
             ScheduleSlot.teacher_id == current_user.id,
         )
     )
-    if semester_id:
+    if scope == "year":
+        stmt = stmt.where(ScheduleSlot.semester_id.is_(None))
+    elif semester_id:
         stmt = stmt.where(or_(ScheduleSlot.semester_id == semester_id, ScheduleSlot.semester_id.is_(None)))
 
     slots_res = await db.execute(
@@ -655,6 +675,7 @@ async def get_my_teacher_schedule(
 async def get_class_schedule(
     class_id: str,
     semester_id: Optional[str] = None,
+    scope: Optional[Literal["all", "year"]] = None,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -664,7 +685,9 @@ async def get_class_schedule(
         ScheduleSlot.school_id == cls.school_id,
         ScheduleSlot.class_id == class_id,
     )
-    if semester_id:
+    if scope == "year":
+        stmt = stmt.where(ScheduleSlot.semester_id.is_(None))
+    elif semester_id:
         stmt = stmt.where(or_(ScheduleSlot.semester_id == semester_id, ScheduleSlot.semester_id.is_(None)))
 
     slots_res = await db.execute(
@@ -679,6 +702,85 @@ async def get_class_schedule(
     return [_build_slot_out(slot) for slot in slots]
 
 
+@router.post("/class/{class_id}/apply-year", response_model=ApplyYearResponse)
+async def apply_schedule_to_full_year(
+    class_id: str,
+    payload: ApplyYearRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Principal/Secretary only: apply a trimester's weekly schedule to repeat across the entire school year."""
+    if current_user.role not in [UserRole.principal, UserRole.secretary]:
+        raise HTTPException(status_code=403, detail="Seule la direction peut modifier la portee du planning.")
+    if not current_user.school_id:
+        raise HTTPException(status_code=400, detail="Etablissement manquant.")
+
+    cls_res = await db.execute(
+        select(Class).where(
+            Class.id == class_id,
+            Class.school_id == current_user.school_id,
+        )
+    )
+    if not cls_res.scalar_one_or_none():
+        raise HTTPException(status_code=404, detail="Classe introuvable dans cet etablissement.")
+
+    if payload.source_semester_id:
+        await _verify_semester_in_school(db, payload.source_semester_id, current_user.school_id)
+
+    source_stmt = select(ScheduleSlot).where(
+        ScheduleSlot.school_id == current_user.school_id,
+        ScheduleSlot.class_id == class_id,
+    )
+    if payload.source_semester_id:
+        source_stmt = source_stmt.where(ScheduleSlot.semester_id == payload.source_semester_id)
+    else:
+        source_stmt = source_stmt.where(ScheduleSlot.semester_id.is_not(None))
+    source_slots = (
+        await db.execute(source_stmt.order_by(ScheduleSlot.day_of_week, ScheduleSlot.start_time))
+    ).scalars().all()
+
+    existing_year_slots = (
+        await db.execute(
+            select(ScheduleSlot).where(
+                ScheduleSlot.school_id == current_user.school_id,
+                ScheduleSlot.class_id == class_id,
+                ScheduleSlot.semester_id.is_(None),
+            )
+        )
+    ).scalars().all()
+    existing_keys = {
+        (s.day_of_week, s.start_time, s.end_time, s.course_name)
+        for s in existing_year_slots
+    }
+
+    updated_ids: list[str] = []
+    removed_duplicates = 0
+    now = datetime.now(timezone.utc)
+    for src in source_slots:
+        key = (src.day_of_week, src.start_time, src.end_time, src.course_name)
+        if key in existing_keys:
+            await db.delete(src)
+            removed_duplicates += 1
+            continue
+        existing_keys.add(key)
+        src.semester_id = None
+        src.updated_at = now
+        updated_ids.append(src.id)
+
+    await db.commit()
+
+    refreshed_slots: list[SlotOut] = []
+    for slot_id in updated_ids:
+        loaded = await _load_slot(db, slot_id, school_id=current_user.school_id)
+        refreshed_slots.append(_build_slot_out(loaded))
+
+    return ApplyYearResponse(
+        updated=len(updated_ids),
+        removed_duplicates=removed_duplicates,
+        slots=refreshed_slots,
+    )
+
+
 @router.post("/class/{class_id}/copy-trimester", response_model=CopyTrimesterResponse)
 async def copy_trimester_schedule(
     class_id: str,
@@ -686,7 +788,7 @@ async def copy_trimester_schedule(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Principal/Secretary only: clone a class timetable from one trimester (or fixed base) to another."""
+    """Principal/Secretary only: clone a class timetable to another trimester or all other trimesters."""
     if current_user.role not in [UserRole.principal, UserRole.secretary]:
         raise HTTPException(status_code=403, detail="Seule la direction peut dupliquer le planning.")
     if not current_user.school_id:
@@ -701,7 +803,24 @@ async def copy_trimester_schedule(
     if not cls_res.scalar_one_or_none():
         raise HTTPException(status_code=404, detail="Classe introuvable dans cet etablissement.")
 
-    await _verify_semester_in_school(db, payload.target_semester_id, current_user.school_id)
+    if payload.target_all_trimesters:
+        sem_rows = (
+            await db.execute(
+                select(Semester)
+                .where(Semester.school_id == current_user.school_id)
+                .order_by(Semester.start_date.asc())
+            )
+        ).scalars().all()
+        target_semester_ids = [
+            sem.id for sem in sem_rows if sem.id != payload.source_semester_id
+        ]
+        if not target_semester_ids:
+            raise HTTPException(status_code=404, detail="Aucun autre trimestre trouve dans cet etablissement.")
+    else:
+        assert payload.target_semester_id is not None
+        await _verify_semester_in_school(db, payload.target_semester_id, current_user.school_id)
+        target_semester_ids = [payload.target_semester_id]
+
     if payload.source_semester_id:
         await _verify_semester_in_school(db, payload.source_semester_id, current_user.school_id)
 
@@ -715,43 +834,44 @@ async def copy_trimester_schedule(
         source_stmt = source_stmt.where(ScheduleSlot.semester_id.is_(None))
     source_slots = (await db.execute(source_stmt.order_by(ScheduleSlot.day_of_week, ScheduleSlot.start_time))).scalars().all()
 
-    existing_target = (
-        await db.execute(
-            select(ScheduleSlot).where(
-                ScheduleSlot.school_id == current_user.school_id,
-                ScheduleSlot.class_id == class_id,
-                ScheduleSlot.semester_id == payload.target_semester_id,
-            )
-        )
-    ).scalars().all()
-    existing_keys = {
-        (s.day_of_week, s.start_time, s.end_time, s.course_name)
-        for s in existing_target
-    }
-
     created_ids: list[str] = []
-    for src in source_slots:
-        key = (src.day_of_week, src.start_time, src.end_time, src.course_name)
-        if key in existing_keys:
-            continue
-        existing_keys.add(key)
-        clone = ScheduleSlot(
-            id=str(uuid.uuid4()),
-            school_id=current_user.school_id,
-            class_id=class_id,
-            course_id=src.course_id,
-            course_name=src.course_name,
-            teacher_id=src.teacher_id,
-            semester_id=payload.target_semester_id,
-            day_of_week=src.day_of_week,
-            start_time=src.start_time,
-            end_time=src.end_time,
-            room=src.room,
-            color=src.color,
-            created_by=current_user.id,
-        )
-        db.add(clone)
-        created_ids.append(clone.id)
+    for target_sem_id in target_semester_ids:
+        existing_target = (
+            await db.execute(
+                select(ScheduleSlot).where(
+                    ScheduleSlot.school_id == current_user.school_id,
+                    ScheduleSlot.class_id == class_id,
+                    ScheduleSlot.semester_id == target_sem_id,
+                )
+            )
+        ).scalars().all()
+        existing_keys = {
+            (s.day_of_week, s.start_time, s.end_time, s.course_name)
+            for s in existing_target
+        }
+
+        for src in source_slots:
+            key = (src.day_of_week, src.start_time, src.end_time, src.course_name)
+            if key in existing_keys:
+                continue
+            existing_keys.add(key)
+            clone = ScheduleSlot(
+                id=str(uuid.uuid4()),
+                school_id=current_user.school_id,
+                class_id=class_id,
+                course_id=src.course_id,
+                course_name=src.course_name,
+                teacher_id=src.teacher_id,
+                semester_id=target_sem_id,
+                day_of_week=src.day_of_week,
+                start_time=src.start_time,
+                end_time=src.end_time,
+                room=src.room,
+                color=src.color,
+                created_by=current_user.id,
+            )
+            db.add(clone)
+            created_ids.append(clone.id)
 
     await db.commit()
 

@@ -28,7 +28,7 @@ export default function SuperAdminBroadcastsTab({
 
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
-  const [category, setCategory] = useState<'announcement' | 'event' | 'holiday' | 'exam_period' | 'meeting'>('announcement');
+  const [category, setCategory] = useState<'announcement' | 'event' | 'holiday' | 'exam_period' | 'meeting' | 'partnership'>('announcement');
   const [audience, setAudience] = useState<'principals' | 'admins' | 'staff' | 'all_users'>('principals');
   const [targetSchools, setTargetSchools] = useState<'active' | 'all' | 'selected'>('active');
   const [selectedSchoolIds, setSelectedSchoolIds] = useState<string[]>([]);
@@ -48,7 +48,7 @@ export default function SuperAdminBroadcastsTab({
         audience,
         target_schools: targetSchools,
         school_ids: targetSchools === 'selected' ? selectedSchoolIds : [],
-        publish_announcement: audience === 'all_users' && publishAnnouncement,
+        publish_announcement: category === 'partnership' || (audience === 'all_users' && publishAnnouncement),
       });
       return res.data;
     },
@@ -171,9 +171,17 @@ export default function SuperAdminBroadcastsTab({
                 id="broadcast-category"
                 className="form-input"
                 value={category}
-                onChange={(e) => setCategory(e.target.value as typeof category)}
+                onChange={(e) => {
+                  const next = e.target.value as typeof category;
+                  setCategory(next);
+                  if (next === 'partnership') {
+                    setAudience('all_users');
+                    setPublishAnnouncement(true);
+                  }
+                }}
               >
                 <option value="announcement">{t('announcements.category.announcement')}</option>
+                <option value="partnership">{t('announcements.category.partnership')}</option>
                 <option value="event">{t('announcements.category.event')}</option>
                 <option value="meeting">{t('announcements.category.meeting')}</option>
                 <option value="holiday">{t('announcements.category.holiday')}</option>

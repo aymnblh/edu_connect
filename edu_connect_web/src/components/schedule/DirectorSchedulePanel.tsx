@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, Copy, Loader2, Plus, Trash2, X } from 'lucide-react';
+import { CalendarClock, Copy, Loader2, Plus, Repeat, Trash2, X } from 'lucide-react';
 import { api } from '../../lib/api';
 import { getApiErrorMessage } from '../../lib/formatters';
 import { useLocale } from '../../lib/i18n';
@@ -103,17 +103,22 @@ export default function DirectorSchedulePanel({ classes, addToast }: DirectorSch
     () => semesters.find((sem) => sem.is_active) ?? semesters[0] ?? null,
     [semesters],
   );
-  const resolvedSemesterId =
-    selectedSemesterId === 'auto' ? (activeSemester?.id ?? '') : selectedSemesterId;
-  const displayedSemester =
-    semesters.find((sem) => sem.id === resolvedSemesterId) ?? activeSemester;
+  const isYearMode = selectedSemesterId === '' || (selectedSemesterId === 'auto' && !activeSemester);
+  const resolvedSemesterId = isYearMode
+    ? ''
+    : selectedSemesterId === 'auto'
+      ? (activeSemester?.id ?? '')
+      : selectedSemesterId;
+  const displayedSemester = isYearMode
+    ? null
+    : (semesters.find((sem) => sem.id === resolvedSemesterId) ?? activeSemester);
 
   const scheduleQuery = useQuery<ScheduleSlot[]>({
-    queryKey: ['director', 'schedule', resolvedClassId, resolvedSemesterId],
+    queryKey: ['director', 'schedule', resolvedClassId, isYearMode ? 'year' : resolvedSemesterId],
     enabled: Boolean(resolvedClassId),
     queryFn: async () => {
       const res = await api.get(`/schedule/class/${resolvedClassId}`, {
-        params: resolvedSemesterId ? { semester_id: resolvedSemesterId } : undefined,
+        params: isYearMode ? { scope: 'year' } : { semester_id: resolvedSemesterId },
       });
       return res.data;
     },
@@ -247,9 +252,11 @@ export default function DirectorSchedulePanel({ classes, addToast }: DirectorSch
   const copyTrimesterMutation = useMutation({
     mutationFn: async () => {
       if (!resolvedClassId || !copyTargetSemesterId) return { copied: 0 };
+      const isAllTrimesters = copyTargetSemesterId === '__all__';
       const res = await api.post(`/schedule/class/${resolvedClassId}/copy-trimester`, {
         source_semester_id: copySourceSemesterId || null,
-        target_semester_id: copyTargetSemesterId,
+        target_semester_id: isAllTrimesters ? null : copyTargetSemesterId,
+        target_all_trimesters: isAllTrimesters,
       });
       return res.data as { copied: number };
     },
@@ -262,6 +269,29 @@ export default function DirectorSchedulePanel({ classes, addToast }: DirectorSch
       addToast(getApiErrorMessage(err), 'error');
     },
   });
+
+  const applyYearMutation = useMutation({
+    mutationFn: async () => {
+      if (!resolvedClassId) return { updated: 0 };
+      const res = await api.post(`/schedule/class/${resolvedClassId}/apply-year`, {
+        source_semester_id: resolvedSemesterId || null,
+      });
+      return res.data as { updated: number };
+    },
+    onSuccess: (data) => {
+      setSelectedSemesterId('');
+      invalidateSchedule();
+      addToast(t('schedule.toast.appliedToYear', { count: data.updated }), 'success');
+    },
+    onError: (err) => {
+      addToast(getApiErrorMessage(err), 'error');
+    },
+  });
+
+  const hasTrimesterSpecificSlots = useMemo(
+    () => Boolean(resolvedSemesterId) && slots.some((slot) => slot.semester_id === resolvedSemesterId),
+    [resolvedSemesterId, slots],
+  );
 
   const handleSlotSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -279,6 +309,25 @@ export default function DirectorSchedulePanel({ classes, addToast }: DirectorSch
           <p className="dashboard-section-copy">{t('schedule.director.copy')}</p>
         </div>
         <div className="management-actions">
+          {!isYearMode && hasTrimesterSpecificSlots && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-compact"
+              disabled={applyYearMutation.isPending}
+              onClick={() => {
+                void confirm({ message: t('schedule.director.applyYearConfirm') }).then((ok) => {
+                  if (ok) applyYearMutation.mutate();
+                });
+              }}
+            >
+              {applyYearMutation.isPending ? (
+                <Loader2 size={15} className="spin-icon" />
+              ) : (
+                <Repeat size={15} />
+              )}{' '}
+              {t('schedule.director.applyYearAction')}
+            </button>
+          )}
           {semesters.length >= 2 && resolvedClassId && (
             <button
               type="button"
@@ -327,24 +376,47 @@ export default function DirectorSchedulePanel({ classes, addToast }: DirectorSch
         </div>
 
         <div className="form-group">
-          <label className="form-label" htmlFor="director-schedule-semester">
-            {t('schedule.director.trimesterFilter')}
-          </label>
-          <select
-            id="director-schedule-semester"
-            className="form-input"
-            value={selectedSemesterId === 'auto' ? resolvedSemesterId : selectedSemesterId}
-            onChange={(event) => setSelectedSemesterId(event.target.value)}
-          >
-            <option value="">{t('schedule.director.allTrimestersFixed')}</option>
-            {semesters.map((sem) => (
-              <option key={sem.id} value={sem.id}>
-                {[sem.academic_year, sem.name].filter(Boolean).join(' · ')}
-                {sem.is_active ? ` (${t('director.status.active')})` : ''}
-              </option>
-            ))}
-          </select>
+          <span className="form-label">{t('schedule.director.recurrenceLabel')}</span>
+          <div className="timetable-segmented" role="group" aria-label={t('schedule.director.recurrenceLabel')}>
+            <button
+              type="button"
+              className={`timetable-segmented-btn ${isYearMode ? 'timetable-segmented-btn--active' : ''}`}
+              onClick={() => setSelectedSemesterId('')}
+            >
+              {t('schedule.director.modeYear')}
+            </button>
+            {semesters.length > 0 && (
+              <button
+                type="button"
+                className={`timetable-segmented-btn ${!isYearMode ? 'timetable-segmented-btn--active' : ''}`}
+                onClick={() => setSelectedSemesterId(activeSemester?.id ?? semesters[0]?.id ?? '')}
+              >
+                {t('schedule.director.modeTrimester')}
+              </button>
+            )}
+          </div>
         </div>
+
+        {!isYearMode && semesters.length > 0 && (
+          <div className="form-group">
+            <label className="form-label" htmlFor="director-schedule-semester">
+              {t('schedule.director.trimesterFilter')}
+            </label>
+            <select
+              id="director-schedule-semester"
+              className="form-input"
+              value={resolvedSemesterId}
+              onChange={(event) => setSelectedSemesterId(event.target.value)}
+            >
+              {semesters.map((sem) => (
+                <option key={sem.id} value={sem.id}>
+                  {[sem.academic_year, sem.name].filter(Boolean).join(' · ')}
+                  {sem.is_active ? ` (${t('director.status.active')})` : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       {scheduleQuery.isLoading ? (
@@ -354,6 +426,7 @@ export default function DirectorSchedulePanel({ classes, addToast }: DirectorSch
           slots={slots}
           mode="director"
           activeSemester={displayedSemester}
+          recurrenceScope={isYearMode ? 'year' : 'trimester'}
           showTeacherName
           onSlotClick={(slot) => openEditModal(slot)}
           onEmptyCellClick={(dayOfWeek, startTime, endTime) =>
@@ -702,6 +775,7 @@ export default function DirectorSchedulePanel({ classes, addToast }: DirectorSch
                     value={copyTargetSemesterId}
                     onChange={(event) => setCopyTargetSemesterId(event.target.value)}
                   >
+                    <option value="__all__">{t('schedule.director.copyAllTrimesters')}</option>
                     {semesters.map((sem) => (
                       <option key={sem.id} value={sem.id}>
                         {[sem.academic_year, sem.name].filter(Boolean).join(' · ')}

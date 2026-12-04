@@ -30,6 +30,7 @@ interface WeeklyTimetableGridProps {
   slots: ScheduleSlot[];
   mode: 'director' | 'teacher' | 'parent';
   activeSemester?: SemesterSummary | null;
+  recurrenceScope?: 'year' | 'trimester';
   currentUserId?: string;
   showClassName?: boolean;
   showTeacherName?: boolean;
@@ -65,6 +66,7 @@ export default function WeeklyTimetableGrid({
   slots,
   mode,
   activeSemester,
+  recurrenceScope,
   currentUserId,
   showClassName = false,
   showTeacherName = true,
@@ -197,6 +199,9 @@ export default function WeeklyTimetableGrid({
       : '';
 
   const semesterLabel = activeSemester?.name || slots.find((s) => s.semester_name)?.semester_name || null;
+  const isYearWide =
+    recurrenceScope === 'year' ||
+    (recurrenceScope !== 'trimester' && slots.length > 0 && slots.every((s) => !s.semester_id));
 
   const canManageEntry = (slot: ScheduleSlot) =>
     mode === 'director' || (mode === 'teacher' && Boolean(currentUserId) && slot.teacher_id === currentUserId);
@@ -210,17 +215,21 @@ export default function WeeklyTimetableGrid({
         <div className="timetable-trimester-pill">
           <CalendarCheck size={16} />
           <span>
-            {semesterLabel
-              ? t('schedule.trimesterFixedNamed', { name: semesterLabel })
-              : t('schedule.trimesterFixedDefault')}
+            {isYearWide
+              ? t('schedule.yearFixed')
+              : semesterLabel
+                ? t('schedule.trimesterFixedNamed', { name: semesterLabel })
+                : t('schedule.trimesterFixedDefault')}
           </span>
-          {activeSemester && (
+          {!isYearWide && activeSemester && (
             <span className="timetable-trimester-dates">
               ({formatShortDate(activeSemester.start_date, locale)} – {formatShortDate(activeSemester.end_date, locale)})
             </span>
           )}
         </div>
-        <span className="timetable-trimester-note">{t('schedule.trimesterFixedHint')}</span>
+        <span className="timetable-trimester-note">
+          {isYearWide ? t('schedule.yearFixedHint') : t('schedule.trimesterFixedHint')}
+        </span>
       </div>
 
       <div className="timetable-toolbar">

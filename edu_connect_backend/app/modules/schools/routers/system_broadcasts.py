@@ -5,13 +5,13 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_audit_event
 from app.core.security import get_current_user
 from app.db.database import get_db
-from app.models import AuditEvent, School, User, UserRole
+from app.models import AuditEvent, ClassMember, School, StudentParent, User, UserRole
 from app.modules.announcements.models import Announcement
 from app.utils.notifications import create_notification
 
@@ -54,7 +54,7 @@ def _excerpt(text: str, limit: int = 180) -> str:
 class PlatformBroadcastRequest(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     body: str = Field(min_length=1, max_length=5000)
-    category: Literal["announcement", "holiday", "exam_period", "meeting", "event"] = "announcement"
+    category: Literal["announcement", "holiday", "exam_period", "meeting", "event", "partnership"] = "announcement"
     audience: Literal["principals", "admins", "staff", "all_users"] = "principals"
     target_schools: Literal["all", "active", "selected"] = "active"
     school_ids: list[str] = Field(default_factory=list, max_length=500)
@@ -110,16 +110,32 @@ async def send_platform_broadcast(
     notif_title = f"WaselEdu : {title}"
     notif_content = _excerpt(body)
 
+    is_partnership = payload.category == "partnership"
     for school in schools:
-        user_ids = (
-            await db.execute(
-                select(User.id).where(
-                    User.school_id == school.id,
-                    User.role.in_(target_roles),
-                    User.deactivated_at.is_(None),
+        if is_partnership:
+            enrolled_parents = (
+                select(StudentParent.parent_id)
+                .join(ClassMember, ClassMember.student_id == StudentParent.student_id)
+                .where(
+                    StudentParent.school_id == school.id,
+                    ClassMember.school_id == school.id,
                 )
             )
-        ).scalars().all()
+            user_stmt = select(User.id).where(
+                User.school_id == school.id,
+                User.deactivated_at.is_(None),
+                or_(
+                    User.role.in_([UserRole.principal, UserRole.secretary, UserRole.teacher]),
+                    and_(User.role == UserRole.parent, User.id.in_(enrolled_parents)),
+                ),
+            ).distinct()
+        else:
+            user_stmt = select(User.id).where(
+                User.school_id == school.id,
+                User.role.in_(target_roles),
+                User.deactivated_at.is_(None),
+            )
+        user_ids = (await db.execute(user_stmt)).scalars().all()
 
         for uid in user_ids:
             await create_notification(
@@ -132,7 +148,7 @@ async def send_platform_broadcast(
             )
         total_recipients += len(user_ids)
 
-        if payload.publish_announcement and payload.audience == "all_users":
+        if is_partnership or (payload.publish_announcement and payload.audience == "all_users"):
             db.add(
                 Announcement(
                     id=str(uuid.uuid4()),

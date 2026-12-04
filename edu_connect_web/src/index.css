@@ -7,6 +7,7 @@
 @import './styles/fees-and-reports.css';
 @import './styles/pricing.css';
 @import './styles/landing.css';
+@import './styles/campus.css';
 
 @font-face {
   font-family: 'Inter';

@@ -110,3 +110,88 @@ def test_teacher_cannot_delete_someone_elses_announcement():
         ))
     assert exc.value.status_code == 403
     assert db.deleted_instances == []
+
+
+def test_only_principal_or_secretary_can_post_partnership(monkeypatch):
+    notified = []
+
+    async def fake_notification(*_args, **kwargs):
+        notified.append(kwargs)
+
+    monkeypatch.setattr(announcements_router, "create_notification", fake_notification)
+
+    teacher = make_user("teacher-a", UserRole.teacher)
+    with pytest.raises(HTTPException) as exc:
+        run(announcements_router.create_announcement(
+            _payload(category="partnership", class_ids=[]),
+            request=make_request("/announcements/"),
+            current_user=teacher,
+            db=FakeDb(),
+        ))
+    assert exc.value.status_code == 403
+
+    db = FakeDb(results=[FakeResult(["teacher-a", "parent-enrolled"]), FakeResult()])
+    out = run(announcements_router.create_announcement(
+        _payload(category="partnership", class_ids=[]),
+        request=make_request("/announcements/"),
+        current_user=make_user("secretary-a", UserRole.secretary),
+        db=db,
+    ))
+    assert out.category == "partnership"
+    assert out.whole_school is True
+    assert out.class_ids == []
+    assert out.recipient_count == 2
+    assert notified[0]["title"] == "Partenariat : Sortie au musee"
+    recipients_sql = compiled_sql(db.executed[0])
+    assert "student_parents" in recipients_sql
+    assert "class_members" in recipients_sql
+    assert "users.role = 'teacher'" in recipients_sql
+
+
+def test_parent_without_enrolled_children_cannot_see_partnership():
+    db = FakeDb(results=[FakeResult([]), FakeResult()])
+    result = run(announcements_router.list_announcements(
+        calendar_only=False, limit=200, current_user=make_user("parent-no-child", UserRole.parent), db=db,
+    ))
+    assert result == []
+    sql = compiled_sql(db.executed[1])
+    assert "announcements.category != 'partnership'" in sql
+
+
+def test_superadmin_partnership_broadcast_posts_to_all_schools(monkeypatch):
+    from app.models import School
+    from app.modules.schools.routers import system_broadcasts
+
+    notified = []
+
+    async def fake_notification(*_args, **kwargs):
+        notified.append(kwargs)
+
+    monkeypatch.setattr(system_broadcasts, "create_notification", fake_notification)
+    schools = [
+        School(id="school-1", name="Ecole 1", is_active=True),
+        School(id="school-2", name="Ecole 2", is_active=True),
+    ]
+    db = FakeDb(results=[FakeResult(schools), FakeResult(["t1", "p1"]), FakeResult(["t2", "p2"]), FakeResult(), FakeResult()])
+    payload = system_broadcasts.PlatformBroadcastRequest(
+        title="Partenariat Librairie",
+        body="Remise de 20% pour les eleves.",
+        category="partnership",
+        audience="principals",
+        target_schools="all",
+        publish_announcement=False,
+    )
+    out = run(system_broadcasts.send_platform_broadcast(
+        payload,
+        request=make_request("/system/broadcasts"),
+        current_user=make_user("super-1", UserRole.system_admin, school_id=None),
+        db=db,
+    ))
+    assert out.school_count == 2
+    assert out.announcements_created == 2
+    assert out.recipient_count == 4
+    created_announcements = [item for item in db.added if isinstance(item, Announcement)]
+    assert len(created_announcements) == 2
+    assert {a.school_id for a in created_announcements} == {"school-1", "school-2"}
+    assert all(a.category == "partnership" and a.whole_school is True for a in created_announcements)
+

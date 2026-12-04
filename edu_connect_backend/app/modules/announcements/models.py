@@ -11,7 +11,7 @@ def utc_now():
     return datetime.now(timezone.utc)
 
 
-ANNOUNCEMENT_CATEGORIES = ("announcement", "holiday", "exam_period", "meeting", "event")
+ANNOUNCEMENT_CATEGORIES = ("announcement", "holiday", "exam_period", "meeting", "event", "partnership")
 
 
 class Announcement(Base):

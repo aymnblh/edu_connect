@@ -17,6 +17,7 @@ from app.models import (
 )
 from app.modules.schedule.routers import schedule as schedule_router
 from app.modules.schedule.routers.schedule import (
+    ApplyYearRequest,
     CancellationCreate,
     CancellationUpdate,
     CopyTrimesterRequest,
@@ -515,4 +516,138 @@ def test_parent_cannot_modify_any_schedule_or_cancellation():
         with pytest.raises(HTTPException) as exc:
             run(coro)
         assert exc.value.status_code == 403
+
+
+def test_apply_schedule_to_full_year_promotes_and_deduplicates():
+    principal = make_user("principal-a", UserRole.principal)
+    teacher = make_user("teacher-a", UserRole.teacher)
+
+    with pytest.raises(HTTPException) as exc:
+        run(
+            schedule_router.apply_schedule_to_full_year(
+                "class-a",
+                ApplyYearRequest(source_semester_id="sem-1"),
+                current_user=teacher,
+                db=FakeDb(),
+            )
+        )
+    assert exc.value.status_code == 403
+
+    cls = Class(id="class-a", school_id="school-a", name="1AM-A", join_code="ABC123")
+    sem1 = Semester(
+        id="sem-1",
+        school_id="school-a",
+        name="Trimester 1",
+        start_date=datetime(2026, 9, 15, tzinfo=timezone.utc),
+        end_date=datetime(2026, 12, 15, tzinfo=timezone.utc),
+        is_active=True,
+    )
+    src_dup = make_slot(slot_id="s-dup", day_of_week=0, start_time="08:00", end_time="09:00")
+    src_dup.semester_id = "sem-1"
+    src_new = make_slot(slot_id="s-new", day_of_week=1, start_time="10:00", end_time="11:00")
+    src_new.semester_id = "sem-1"
+    existing_year = make_slot(slot_id="y-1", day_of_week=0, start_time="08:00", end_time="09:00")
+    existing_year.semester_id = None
+    reloaded = make_slot(slot_id="s-new", day_of_week=1, start_time="10:00", end_time="11:00")
+    reloaded.semester_id = None
+
+    db = FakeDb(
+        results=[
+            FakeResult([cls]),
+            FakeResult([sem1]),
+            FakeResult([src_dup, src_new]),
+            FakeResult([existing_year]),
+            FakeResult([reloaded]),
+        ]
+    )
+
+    out = run(
+        schedule_router.apply_schedule_to_full_year(
+            "class-a",
+            ApplyYearRequest(source_semester_id="sem-1"),
+            current_user=principal,
+            db=db,
+        )
+    )
+    assert out.updated == 1
+    assert out.removed_duplicates == 1
+    assert src_new.semester_id is None
+    assert src_dup in db.deleted
+    assert len(out.slots) == 1
+    assert out.slots[0].semester_id is None
+
+
+def test_copy_trimester_schedule_supports_all_trimesters():
+    principal = make_user("principal-a", UserRole.principal)
+    cls = Class(id="class-a", school_id="school-a", name="1AM-A", join_code="ABC123")
+    sem1 = Semester(
+        id="sem-1",
+        school_id="school-a",
+        name="Trimester 1",
+        start_date=datetime(2026, 9, 15, tzinfo=timezone.utc),
+        end_date=datetime(2026, 12, 15, tzinfo=timezone.utc),
+        is_active=True,
+    )
+    sem2 = Semester(
+        id="sem-2",
+        school_id="school-a",
+        name="Trimester 2",
+        start_date=datetime(2027, 1, 5, tzinfo=timezone.utc),
+        end_date=datetime(2027, 3, 25, tzinfo=timezone.utc),
+        is_active=False,
+    )
+    sem3 = Semester(
+        id="sem-3",
+        school_id="school-a",
+        name="Trimester 3",
+        start_date=datetime(2027, 4, 10, tzinfo=timezone.utc),
+        end_date=datetime(2027, 6, 25, tzinfo=timezone.utc),
+        is_active=False,
+    )
+    src_slot = make_slot(slot_id="s1", day_of_week=0, start_time="08:00", end_time="09:00")
+    clone2 = make_slot(slot_id="c2", day_of_week=0, start_time="08:00", end_time="09:00")
+    clone2.semester_id = "sem-2"
+    clone3 = make_slot(slot_id="c3", day_of_week=0, start_time="08:00", end_time="09:00")
+    clone3.semester_id = "sem-3"
+
+    db = FakeDb(
+        results=[
+            FakeResult([cls]),               # class lookup
+            FakeResult([sem1, sem2, sem3]),  # all school semesters
+            FakeResult([sem1]),              # verify source semester
+            FakeResult([src_slot]),          # source slots
+            FakeResult([]),                  # existing in sem-2
+            FakeResult([]),                  # existing in sem-3
+            FakeResult([clone2]),            # _load_slot for sem-2 clone
+            FakeResult([clone3]),            # _load_slot for sem-3 clone
+        ]
+    )
+
+    out = run(
+        schedule_router.copy_trimester_schedule(
+            "class-a",
+            CopyTrimesterRequest(source_semester_id="sem-1", target_all_trimesters=True),
+            current_user=principal,
+            db=db,
+        )
+    )
+    assert out.copied == 2
+    assert {slot.semester_id for slot in out.slots} == {"sem-2", "sem-3"}
+
+
+def test_get_my_teacher_schedule_scope_year_filters_null_semester():
+    teacher = make_user("teacher-a", UserRole.teacher)
+    slot = make_slot(teacher_id="teacher-a")
+    db = FakeDb(results=[FakeResult([slot])])
+    out = run(
+        schedule_router.get_my_teacher_schedule(
+            scope="year",
+            current_user=teacher,
+            db=db,
+        )
+    )
+    assert len(out) == 1
+    sql = compiled_sql(db.executed[0])
+    assert "schedule_slots.semester_id IS NULL" in sql
+
 

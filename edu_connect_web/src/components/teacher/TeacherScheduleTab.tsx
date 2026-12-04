@@ -9,6 +9,7 @@ import { useConfirm } from '../confirmContextValue';
 import AbsenceReplacementModal from '../schedule/AbsenceReplacementModal';
 import WeeklyTimetableGrid from '../schedule/WeeklyTimetableGrid';
 import { resolveSlotPalette } from '../schedule/schedulePalette';
+import type { SemesterSummary } from '../schedule/types';
 import { TeacherSaveFeedback } from './TeacherShared';
 import {
   defaultDueDate,
@@ -25,6 +26,7 @@ interface TeacherScheduleTabProps {
   selectedClass?: SchoolClass;
   classCourses: ClassCourse[];
   myId?: string;
+  activeSemester?: SemesterSummary | null;
   mySchedule: ScheduleSlot[];
   classSchedule: ScheduleSlot[];
   isLoadingSchedule: boolean;
@@ -40,6 +42,7 @@ export default function TeacherScheduleTab({
   selectedClass,
   classCourses,
   myId,
+  activeSemester,
   mySchedule,
   classSchedule,
   isLoadingSchedule,
@@ -242,6 +245,7 @@ export default function TeacherScheduleTab({
         <WeeklyTimetableGrid
           slots={displayedSlots}
           mode="teacher"
+          activeSemester={activeSemester}
           currentUserId={myId}
           showClassName={scopeMode === 'my'}
           showTeacherName={scopeMode === 'class'}

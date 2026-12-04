@@ -21,6 +21,7 @@ import TeacherAttendanceTab from '../components/teacher/TeacherAttendanceTab';
 import TeacherGradesTab from '../components/teacher/TeacherGradesTab';
 import TeacherHomeworkTab from '../components/teacher/TeacherHomeworkTab';
 import TeacherScheduleTab from '../components/teacher/TeacherScheduleTab';
+import type { SemesterSummary } from '../components/schedule/types';
 import type {
   ClassCourse,
   Grade,
@@ -66,19 +67,36 @@ export default function TeacherDashboard() {
     },
   });
 
-  const scheduleQuery = useQuery<ScheduleSlot[]>({
-    queryKey: ['teacher', 'my-schedule'],
+  const semestersQuery = useQuery<SemesterSummary[]>({
+    queryKey: ['teacher', 'semesters'],
+    retry: false,
     queryFn: async () => {
-      const response = await api.get('/schedule/my');
+      const response = await api.get('/admin/semesters');
+      return response.data;
+    },
+  });
+  const activeSemester = useMemo(
+    () => semestersQuery.data?.find((sem) => sem.is_active) ?? semestersQuery.data?.[0] ?? null,
+    [semestersQuery.data],
+  );
+
+  const scheduleQuery = useQuery<ScheduleSlot[]>({
+    queryKey: ['teacher', 'my-schedule', activeSemester?.id ?? 'all'],
+    queryFn: async () => {
+      const response = await api.get('/schedule/my', {
+        params: activeSemester?.id ? { semester_id: activeSemester.id } : undefined,
+      });
       return response.data as ScheduleSlot[];
     },
   });
 
   const classScheduleQuery = useQuery<ScheduleSlot[]>({
-    queryKey: ['teacher', 'class-schedule', selectedClass?.id],
+    queryKey: ['teacher', 'class-schedule', selectedClass?.id, activeSemester?.id ?? 'all'],
     enabled: Boolean(selectedClass?.id) && activeTab === 'schedule',
     queryFn: async () => {
-      const response = await api.get(`/schedule/class/${selectedClass?.id}`);
+      const response = await api.get(`/schedule/class/${selectedClass?.id}`, {
+        params: activeSemester?.id ? { semester_id: activeSemester.id } : undefined,
+      });
       return response.data as ScheduleSlot[];
     },
   });
@@ -409,6 +427,7 @@ export default function TeacherDashboard() {
             selectedClass={selectedClass}
             classCourses={classCourses}
             myId={myId}
+            activeSemester={activeSemester}
             mySchedule={schedule}
             classSchedule={classSchedule}
             isLoadingSchedule={scheduleQuery.isLoading || classScheduleQuery.isLoading}

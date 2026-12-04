@@ -22,6 +22,7 @@ import {
   Bus,
   Utensils,
   Wallet,
+  Sparkles,
   X
 } from 'lucide-react';
 import { useWorkspace } from '../contexts/useWorkspace';
@@ -85,6 +86,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen }: SidebarProps) {
           { to: '/superadmin', label: t('nav.schoolManagement'), icon: ShieldCheck },
           { to: '/superadmin/users', label: t('nav.superAdminUsers'), icon: Users },
           { to: '/superadmin/broadcasts', label: t('nav.superAdminBroadcasts'), icon: Megaphone },
+          { to: '/campus', label: t('nav.campusHub'), icon: Sparkles },
           { to: '/superadmin/audit', label: t('nav.auditLog'), icon: ScrollText },
           { to: '/policies', label: t('nav.legal'), icon: FileText },
         ];
@@ -102,6 +104,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen }: SidebarProps) {
           { to: '/director/team', label: t('nav.teamTeachers'), icon: UserPlus },
           { to: '/director/report-cards', label: t('nav.reportCards'), icon: FileText },
           { to: '/director/announcements', label: t('nav.announcements'), icon: Megaphone },
+          { to: '/campus', label: t('nav.campusHub'), icon: Sparkles },
           { to: '/director/audit-log', label: t('nav.auditLog'), icon: ScrollText },
           { to: '/policies', label: t('nav.legal'), icon: FileText },
         ];
@@ -110,6 +113,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen }: SidebarProps) {
       case 'teacher':
         return [
           { to: '/teacher/dashboard', label: t('nav.teacherClass'), icon: BookOpen },
+          { to: '/campus', label: t('nav.campusHub'), icon: Sparkles },
           { to: '/policies', label: t('nav.legal'), icon: FileText },
         ];
       case 'nurse':
@@ -130,6 +134,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen }: SidebarProps) {
       case 'parent':
         return [
           { to: '/parent/dashboard', label: t('nav.parentSpace'), icon: HeartHandshake },
+          { to: '/campus', label: t('nav.campusHub'), icon: Sparkles },
           { to: '/policies', label: t('nav.legal'), icon: FileText },
         ];
       default:

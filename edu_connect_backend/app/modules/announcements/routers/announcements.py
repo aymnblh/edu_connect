@@ -23,13 +23,14 @@ CATEGORY_TITLES = {
     "exam_period": "Periode d'examens",
     "meeting": "Reunion",
     "event": "Evenement",
+    "partnership": "Partenariat",
 }
 
 
 class AnnouncementCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     body: str = Field(min_length=1, max_length=5000)
-    category: Literal["announcement", "holiday", "exam_period", "meeting", "event"] = "announcement"
+    category: Literal["announcement", "holiday", "exam_period", "meeting", "event", "partnership"] = "announcement"
     starts_on: date | None = None
     ends_on: date | None = None
     whole_school: bool = False
@@ -37,7 +38,10 @@ class AnnouncementCreate(BaseModel):
 
     @model_validator(mode="after")
     def check_dates_and_audience(self):
-        if self.category != "announcement" and self.starts_on is None:
+        if self.category == "partnership":
+            self.whole_school = True
+            self.class_ids = []
+        if self.category not in ("announcement", "partnership") and self.starts_on is None:
             raise ValueError("Une date est requise pour un evenement du calendrier.")
         if self.ends_on is not None and (self.starts_on is None or self.ends_on < self.starts_on):
             raise ValueError("La date de fin doit suivre la date de debut.")
@@ -110,15 +114,39 @@ async def _visibility_clause(db: AsyncSession, user: User):
         AnnouncementClass.announcement_id == Announcement.id,
         AnnouncementClass.class_id.in_(sorted(class_ids)),
     )
-    return and_(
-        in_school,
-        or_(Announcement.whole_school.is_(True), Announcement.created_by == user.id, targets_my_class),
-    )
+    visibility = or_(Announcement.whole_school.is_(True), Announcement.created_by == user.id, targets_my_class)
+    if user.role == UserRole.parent and not class_ids:
+        return and_(in_school, visibility, Announcement.category != "partnership")
+    return and_(in_school, visibility)
 
 
-async def _recipients(db: AsyncSession, *, school_id: str, whole_school: bool, class_ids: list[str], author_id: str) -> list[str]:
+async def _recipients(
+    db: AsyncSession,
+    *,
+    school_id: str,
+    whole_school: bool,
+    class_ids: list[str],
+    author_id: str,
+    category: str = "announcement",
+) -> list[str]:
     """Active parents and staff the announcement is addressed to (author excluded)."""
-    if whole_school:
+    if category == "partnership":
+        enrolled_parents = (
+            select(StudentParent.parent_id)
+            .join(ClassMember, ClassMember.student_id == StudentParent.student_id)
+            .where(
+                StudentParent.school_id == school_id,
+                ClassMember.school_id == school_id,
+            )
+        )
+        stmt = select(User.id).where(
+            User.school_id == school_id,
+            or_(
+                User.role == UserRole.teacher,
+                and_(User.role == UserRole.parent, User.id.in_(enrolled_parents)),
+            ),
+        )
+    elif whole_school:
         stmt = select(User.id).where(
             User.school_id == school_id,
             User.role.in_([UserRole.parent, UserRole.teacher, UserRole.secretary, UserRole.principal]),
@@ -163,6 +191,12 @@ async def create_announcement(
     if current_user.role not in ADMIN_ROLES | {UserRole.teacher}:
         raise HTTPException(status_code=403, detail="Seuls l'administration et les enseignants publient des annonces.")
 
+    if payload.category == "partnership" and current_user.role not in ADMIN_ROLES:
+        raise HTTPException(
+            status_code=403,
+            detail="Seuls le directeur ou le secretariat peuvent publier un partenariat.",
+        )
+
     class_ids = sorted(set(payload.class_ids)) if not payload.whole_school else []
     if current_user.role == UserRole.teacher:
         if payload.whole_school:
@@ -198,6 +232,7 @@ async def create_announcement(
         whole_school=payload.whole_school,
         class_ids=class_ids,
         author_id=current_user.id,
+        category=payload.category,
     )
     title = f"{CATEGORY_TITLES[payload.category]} : {announcement.title}"
     for user_id in recipients:

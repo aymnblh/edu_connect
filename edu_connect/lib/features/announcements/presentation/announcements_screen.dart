@@ -16,7 +16,8 @@ const _categories = [
   'holiday',
   'exam_period',
   'meeting',
-  'event'
+  'event',
+  'partnership',
 ];
 
 class AnnouncementsScreen extends ConsumerWidget {
@@ -125,6 +126,7 @@ IconData _categoryIcon(String category) => switch (category) {
       'exam_period' => Icons.assignment_outlined,
       'meeting' => Icons.groups_outlined,
       'event' => Icons.celebration_outlined,
+      'partnership' => Icons.handshake_outlined,
       _ => Icons.campaign_outlined,
     };
 
@@ -304,11 +306,12 @@ class _CreateAnnouncementSheetState
   Future<void> _submit() async {
     final text = _AnnText.of(context);
     if (!_formKey.currentState!.validate()) return;
-    if (_category != 'announcement' && _startsOn == null) {
+    final isPartnership = _category == 'partnership';
+    if (_category != 'announcement' && !isPartnership && _startsOn == null) {
       setState(() => _error = text.dateRequired);
       return;
     }
-    if (!_wholeSchool && _classIds.isEmpty) {
+    if (!isPartnership && !_wholeSchool && _classIds.isEmpty) {
       setState(() => _error = text.audienceRequired);
       return;
     }
@@ -323,8 +326,8 @@ class _CreateAnnouncementSheetState
             category: _category,
             startsOn: _startsOn,
             endsOn: _endsOn,
-            wholeSchool: _wholeSchool,
-            classIds: _classIds.toList(),
+            wholeSchool: isPartnership ? true : _wholeSchool,
+            classIds: isPartnership ? const [] : _classIds.toList(),
           );
       ref.invalidate(announcementsProvider);
       if (mounted) Navigator.of(context).pop();
@@ -375,9 +378,16 @@ class _CreateAnnouncementSheetState
                 decoration: InputDecoration(labelText: text.typeLabel),
                 items: [
                   for (final c in _categories)
-                    DropdownMenuItem(value: c, child: Text(text.category(c))),
+                    if (c != 'partnership' || widget.allowWholeSchool)
+                      DropdownMenuItem(value: c, child: Text(text.category(c))),
                 ],
-                onChanged: (v) => setState(() => _category = v ?? _category),
+                onChanged: (v) => setState(() {
+                  _category = v ?? _category;
+                  if (_category == 'partnership') {
+                    _wholeSchool = true;
+                    _classIds.clear();
+                  }
+                }),
               ),
               const SizedBox(height: 8),
               Row(
@@ -408,14 +418,14 @@ class _CreateAnnouncementSheetState
               const SizedBox(height: 8),
               Text(text.audience,
                   style: const TextStyle(fontWeight: FontWeight.w700)),
-              if (widget.allowWholeSchool)
+              if (widget.allowWholeSchool && _category != 'partnership')
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(text.wholeSchool),
                   value: _wholeSchool,
                   onChanged: (v) => setState(() => _wholeSchool = v),
                 ),
-              if (!_wholeSchool)
+              if (!_wholeSchool && _category != 'partnership')
                 for (final cls in widget.classes)
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
@@ -514,6 +524,7 @@ class _AnnText {
         'exam_period' => pick('امتحانات', 'Examens', 'Exams'),
         'meeting' => pick('اجتماع', 'Reunion', 'Meeting'),
         'event' => pick('حدث', 'Evenement', 'Event'),
+        'partnership' => pick('شراكة', 'Partenariat', 'Partnership'),
         _ => pick('إعلان', 'Annonce', 'Announcement'),
       };
 

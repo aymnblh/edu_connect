@@ -458,7 +458,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                       child: Text(
                         semesterName != null
                             ? 'Planning fixe — $semesterName (identique chaque semaine)'
-                            : 'Planning fixe du trimestre (identique chaque semaine)',
+                            : 'Planning fixe — Toute l\'année (identique chaque semaine)',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,

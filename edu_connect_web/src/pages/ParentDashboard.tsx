@@ -274,15 +274,6 @@ export default function ParentDashboard() {
     },
   });
 
-  const scheduleSlotsQuery = useQuery<ScheduleSlot[]>({
-    queryKey: ['parent', 'schedule-slots', activeChild?.classId],
-    enabled: Boolean(activeChild?.classId) && activeSubTab === 'schedule',
-    queryFn: async () => {
-      const response = await api.get(`/schedule/class/${activeChild?.classId}`);
-      return response.data;
-    },
-  });
-
   const semestersQuery = useQuery<SemesterSummary[]>({
     queryKey: ['parent', 'semesters'],
     enabled: activeSubTab === 'schedule',
@@ -296,6 +287,17 @@ export default function ParentDashboard() {
     () => semestersQuery.data?.find((sem) => sem.is_active) ?? semestersQuery.data?.[0] ?? null,
     [semestersQuery.data],
   );
+
+  const scheduleSlotsQuery = useQuery<ScheduleSlot[]>({
+    queryKey: ['parent', 'schedule-slots', activeChild?.classId, activeSemester?.id ?? 'all'],
+    enabled: Boolean(activeChild?.classId) && activeSubTab === 'schedule',
+    queryFn: async () => {
+      const response = await api.get(`/schedule/class/${activeChild?.classId}`, {
+        params: activeSemester?.id ? { semester_id: activeSemester.id } : undefined,
+      });
+      return response.data;
+    },
+  });
 
   const grades = gradesQuery.data ?? [];
   const attendance = attendanceQuery.data ?? [];

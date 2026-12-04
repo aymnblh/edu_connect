@@ -22,5 +22,14 @@ from app.modules.transport.models import (
     TransportTripEvent,
     TransportException,
 )
+from app.modules.campus.models import (
+    CampusActivity,
+    CampusActivityRegistration,
+    CampusCommunityInterest,
+    CampusCommunityListing,
+    CampusLostItem,
+    CampusOffer,
+    CampusOfferRequest,
+)
 
 # This file ensures that Alembic can discover all models when it imports Base from here.

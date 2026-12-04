@@ -1,0 +1,428 @@
+/* Dedicated full-page Wasel Campus Hub */
+.campus-page {
+  min-height: 100vh;
+  background: var(--bg-app, #f4f7f6);
+  color: var(--text-primary, #102a27);
+  display: flex;
+  flex-direction: column;
+}
+
+.campus-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(15, 118, 110, 0.12);
+}
+
+.campus-topbar-inner {
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: 0.85rem 1.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+}
+
+.campus-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.campus-brand-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.campus-brand-pill img {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  object-fit: contain;
+}
+
+.campus-brand-pill h1 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #0d655d;
+  line-height: 1.15;
+}
+
+.campus-brand-pill span {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--text-muted, #5c7270);
+}
+
+.campus-nav-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: #edf3f2;
+  padding: 0.25rem;
+  border-radius: 12px;
+}
+
+.campus-nav-tab {
+  border: 0;
+  background: transparent;
+  color: #35524f;
+  font-weight: 600;
+  font-size: 0.86rem;
+  padding: 0.48rem 0.9rem;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.campus-nav-tab:hover {
+  color: #0d655d;
+}
+
+.campus-nav-tab--active {
+  background: #ffffff;
+  color: #0d655d;
+  box-shadow: 0 2px 8px rgba(13, 101, 93, 0.12);
+}
+
+.campus-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.campus-main {
+  width: 100%;
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 3rem;
+  flex: 1;
+}
+
+.campus-hero {
+  background: linear-gradient(135deg, #0d655d 0%, #148276 58%, #1e9e8c 100%);
+  color: #ffffff;
+  border-radius: 20px;
+  padding: 1.5rem 1.75rem;
+  margin-bottom: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  box-shadow: 0 14px 32px rgba(13, 101, 93, 0.18);
+}
+
+.campus-hero h2 {
+  margin: 0 0 0.3rem;
+  font-size: 1.45rem;
+  font-weight: 800;
+}
+
+.campus-hero p {
+  margin: 0;
+  opacity: 0.92;
+  max-width: 620px;
+  font-size: 0.93rem;
+}
+
+.campus-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.campus-btn-hero {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: 11px;
+  padding: 0.58rem 1rem;
+  font-weight: 700;
+  font-size: 0.88rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+}
+
+.campus-btn-hero:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.campus-btn-hero--solid {
+  background: #ffffff;
+  color: #0d655d;
+  border-color: #ffffff;
+}
+
+.campus-btn-hero--solid:hover {
+  background: #f0f9f8;
+}
+
+.campus-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.campus-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.campus-chip {
+  border: 1px solid rgba(13, 101, 93, 0.2);
+  background: #ffffff;
+  color: #2f4d4a;
+  border-radius: 999px;
+  padding: 0.42rem 0.9rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.campus-chip--active {
+  background: #0d655d;
+  color: #ffffff;
+  border-color: #0d655d;
+}
+
+.campus-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 1.15rem;
+}
+
+.campus-card {
+  background: #ffffff;
+  border: 1px solid rgba(13, 101, 93, 0.12);
+  border-radius: 18px;
+  padding: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  box-shadow: 0 6px 20px rgba(16, 42, 39, 0.05);
+}
+
+.campus-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.campus-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.campus-highlight-badge {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.76rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.campus-card-title {
+  margin: 0;
+  font-size: 1.06rem;
+  font-weight: 800;
+  color: #102a27;
+}
+
+.campus-card-partner {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #0d655d;
+}
+
+.campus-card-desc {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: #46605d;
+  white-space: pre-line;
+}
+
+.campus-promo-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.8rem;
+  background: #edf7f5;
+  border: 1px dashed #0d655d;
+  border-radius: 11px;
+}
+
+.campus-promo-box code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #0d655d;
+  letter-spacing: 0.04em;
+}
+
+.campus-meta-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.9rem;
+  font-size: 0.81rem;
+  color: #5c7270;
+}
+
+.campus-meta-list span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.campus-card-footer {
+  margin-top: auto;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(13, 101, 93, 0.08);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.campus-price-tag {
+  font-size: 1rem;
+  font-weight: 800;
+  color: #0d655d;
+}
+
+.campus-qr-card {
+  background: linear-gradient(145deg, #0b514a 0%, #117a6f 100%);
+  color: #ffffff;
+  border-radius: 18px;
+  padding: 1.35rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.campus-qr-frame {
+  background: #ffffff;
+  padding: 0.85rem;
+  border-radius: 14px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
+}
+
+.campus-qr-code-text {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.88rem;
+  letter-spacing: 0.08em;
+  background: rgba(255, 255, 255, 0.16);
+  padding: 0.32rem 0.75rem;
+  border-radius: 999px;
+}
+
+.campus-roadmap-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 1.15rem;
+}
+
+.campus-roadmap-card {
+  background: #ffffff;
+  border: 1px dashed rgba(13, 101, 93, 0.28);
+  border-radius: 18px;
+  padding: 1.35rem;
+}
+
+.campus-roadmap-card h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  color: #0d655d;
+}
+
+.campus-roadmap-card ul {
+  margin: 0;
+  padding-inline-start: 1.2rem;
+  display: grid;
+  gap: 0.55rem;
+  color: #46605d;
+  font-size: 0.9rem;
+}
+
+.campus-requests-list {
+  display: grid;
+  gap: 0.7rem;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+.campus-request-row {
+  border: 1px solid rgba(13, 101, 93, 0.14);
+  border-radius: 12px;
+  padding: 0.8rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.campus-toast {
+  position: fixed;
+  bottom: 1.25rem;
+  right: 1.25rem;
+  z-index: 60;
+  background: #102a27;
+  color: #ffffff;
+  padding: 0.75rem 1.1rem;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 0.88rem;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
+}
+
+.campus-toast--error {
+  background: #991b1b;
+}
+
+@media (max-width: 760px) {
+  .campus-topbar-inner {
+    padding: 0.7rem 0.9rem;
+  }
+
+  .campus-nav-tabs {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .campus-nav-tab {
+    flex: 1;
+    justify-content: center;
+    white-space: nowrap;
+  }
+
+  .campus-hero {
+    padding: 1.15rem;
+  }
+}

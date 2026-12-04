@@ -7,9 +7,9 @@ import { todayInAlgiers } from '../lib/formatters';
 import { type Locale, useLocale } from '../lib/i18n';
 import { useConfirm } from './confirmContextValue';
 
-type Category = 'announcement' | 'holiday' | 'exam_period' | 'meeting' | 'event';
+type Category = 'announcement' | 'holiday' | 'exam_period' | 'meeting' | 'event' | 'partnership';
 
-const categories: Category[] = ['announcement', 'holiday', 'exam_period', 'meeting', 'event'];
+const categories: Category[] = ['announcement', 'holiday', 'exam_period', 'meeting', 'event', 'partnership'];
 
 export interface Announcement {
   id: string;
@@ -94,6 +94,12 @@ export default function AnnouncementsPanel({ scopeKey, canCreate, allowWholeScho
       .slice(0, 8);
   }, [announcements]);
 
+  const availableCategories = useMemo(
+    () => (allowWholeSchool ? categories : categories.filter((c) => c !== 'partnership')),
+    [allowWholeSchool],
+  );
+  const isPartnership = form.category === 'partnership';
+
   const createMutation = useMutation({
     mutationFn: async () => {
       await api.post('/announcements/', {
@@ -102,8 +108,8 @@ export default function AnnouncementsPanel({ scopeKey, canCreate, allowWholeScho
         category: form.category,
         starts_on: form.startsOn || null,
         ends_on: form.endsOn || null,
-        whole_school: form.wholeSchool,
-        class_ids: form.wholeSchool ? [] : form.classIds,
+        whole_school: isPartnership ? true : form.wholeSchool,
+        class_ids: isPartnership || form.wholeSchool ? [] : form.classIds,
       });
     },
     onSuccess: () => {
@@ -137,11 +143,11 @@ export default function AnnouncementsPanel({ scopeKey, canCreate, allowWholeScho
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormError('');
-    if (form.category !== 'announcement' && !form.startsOn) {
+    if (form.category !== 'announcement' && form.category !== 'partnership' && !form.startsOn) {
       setFormError(t('announcements.dateRequired'));
       return;
     }
-    if (!form.wholeSchool && form.classIds.length === 0) {
+    if (!isPartnership && !form.wholeSchool && form.classIds.length === 0) {
       setFormError(t('announcements.audienceRequired'));
       return;
     }
@@ -149,9 +155,11 @@ export default function AnnouncementsPanel({ scopeKey, canCreate, allowWholeScho
   };
 
   const audienceLabel = (item: Announcement) =>
-    item.whole_school
-      ? t('announcements.wholeSchool')
-      : item.class_ids.map((id) => classNames.get(id) ?? t('announcements.otherClass')).join(', ');
+    item.category === 'partnership'
+      ? t('announcements.partnershipAudience')
+      : item.whole_school
+        ? t('announcements.wholeSchool')
+        : item.class_ids.map((id) => classNames.get(id) ?? t('announcements.otherClass')).join(', ');
 
   const dateLabel = (item: Announcement) => {
     if (!item.starts_on) return '';
@@ -201,9 +209,17 @@ export default function AnnouncementsPanel({ scopeKey, canCreate, allowWholeScho
                 id={`${scopeKey}-ann-category`}
                 className="form-input"
                 value={form.category}
-                onChange={(event) => setForm({ ...form, category: event.target.value as Category })}
+                onChange={(event) => {
+                  const nextCategory = event.target.value as Category;
+                  setForm({
+                    ...form,
+                    category: nextCategory,
+                    wholeSchool: nextCategory === 'partnership' ? true : form.wholeSchool,
+                    classIds: nextCategory === 'partnership' ? [] : form.classIds,
+                  });
+                }}
               >
-                {categories.map((category) => (
+                {availableCategories.map((category) => (
                   <option key={category} value={category}>{t(`announcements.category.${category}`)}</option>
                 ))}
               </select>
@@ -211,7 +227,9 @@ export default function AnnouncementsPanel({ scopeKey, canCreate, allowWholeScho
             <div className="announcement-date-row">
               <div className="form-group">
                 <label className="form-label" htmlFor={`${scopeKey}-ann-start`}>
-                  {form.category === 'announcement' ? t('announcements.startsOnOptional') : t('announcements.startsOn')}
+                  {form.category === 'announcement' || form.category === 'partnership'
+                    ? t('announcements.startsOnOptional')
+                    : t('announcements.startsOn')}
                 </label>
                 <input
                   id={`${scopeKey}-ann-start`}
@@ -236,36 +254,42 @@ export default function AnnouncementsPanel({ scopeKey, canCreate, allowWholeScho
             </div>
             <fieldset className="form-group announcement-audience">
               <legend className="form-label">{t('announcements.audience')}</legend>
-              {allowWholeSchool && (
-                <label className="checkbox-row">
-                  <input
-                    type="checkbox"
-                    checked={form.wholeSchool}
-                    onChange={(event) => setForm({ ...form, wholeSchool: event.target.checked })}
-                  />
-                  {t('announcements.wholeSchool')}
-                </label>
-              )}
-              {!form.wholeSchool &&
-                classes.map((item) => (
-                  <label key={item.id} className="checkbox-row">
-                    <input
-                      type="checkbox"
-                      checked={form.classIds.includes(item.id)}
-                      onChange={(event) =>
-                        setForm({
-                          ...form,
-                          classIds: event.target.checked
-                            ? [...form.classIds, item.id]
-                            : form.classIds.filter((id) => id !== item.id),
-                        })
-                      }
-                    />
-                    {item.name}
-                  </label>
-                ))}
-              {!form.wholeSchool && classes.length === 0 && (
-                <p className="dashboard-section-copy">{t('announcements.noClasses')}</p>
+              {isPartnership ? (
+                <p className="dashboard-section-copy">{t('announcements.partnershipAudience')}</p>
+              ) : (
+                <>
+                  {allowWholeSchool && (
+                    <label className="checkbox-row">
+                      <input
+                        type="checkbox"
+                        checked={form.wholeSchool}
+                        onChange={(event) => setForm({ ...form, wholeSchool: event.target.checked })}
+                      />
+                      {t('announcements.wholeSchool')}
+                    </label>
+                  )}
+                  {!form.wholeSchool &&
+                    classes.map((item) => (
+                      <label key={item.id} className="checkbox-row">
+                        <input
+                          type="checkbox"
+                          checked={form.classIds.includes(item.id)}
+                          onChange={(event) =>
+                            setForm({
+                              ...form,
+                              classIds: event.target.checked
+                                ? [...form.classIds, item.id]
+                                : form.classIds.filter((id) => id !== item.id),
+                            })
+                          }
+                        />
+                        {item.name}
+                      </label>
+                    ))}
+                  {!form.wholeSchool && classes.length === 0 && (
+                    <p className="dashboard-section-copy">{t('announcements.noClasses')}</p>
+                  )}
+                </>
               )}
             </fieldset>
             {formError && (
