@@ -266,6 +266,11 @@ export const landingTranslations: TranslationMap = {
     ar: 'المناداة وتنبيه فوري للأولياء',
     en: 'Attendance with instant alerts to parents',
   },
+  'pricing.f.schedule': {
+    fr: 'Emploi du temps hebdomadaire coloré (fixe par trimestre ou toute l\'année) et remplacements',
+    ar: 'جدول حصص أسبوعي بالألوان (ثابت للفصل أو طوال السنة) وإدارة الحصص التعويضية',
+    en: 'Color-coded weekly timetable (fixed per term or full year) and makeup sessions',
+  },
   'pricing.f.reportCards': {
     fr: 'Bulletins avec distinctions et QR de vérification',
     ar: 'كشوف النقاط مع التمييز ورمز QR للتحقق',
@@ -336,6 +341,11 @@ export const landingTranslations: TranslationMap = {
     ar: 'النقل المدرسي (تسجيل الصعود والنزول دون اتصال، تنبيه التأخر، قفل منع نسيان التلميذ)',
     en: 'School transport (offline bus check-in, delay alert, forgotten-child safety lock)',
   },
+  'pricing.f.campus': {
+    fr: 'Portail Wasel Campus (partenariats & carte QR, kits rentrée, clubs, sorties à autorisation numérique, objets trouvés, entraide modérée)',
+    ar: 'بوابة واصل كامبوس (شراكات وبطاقة QR، حقائب الدخول، نوادي، خرجات بترخيص رقمي، مفقودات وتعاون مراقب)',
+    en: 'Wasel Campus portal (partnerships & QR card, school kits, clubs, digital trip consent, lost & found, moderated community)',
+  },
   'pricing.brochure': {
     fr: 'Brochure imprimable (PDF)',
     ar: 'المطوية التعريفية (PDF)',
@@ -390,6 +400,16 @@ export const landingTranslations: TranslationMap = {
     fr: 'Fini les groupes WhatsApp envahissants : alertes d\'absence en direct, devoirs, rendez-vous encadrés et confidentialité totale des numéros personnels.',
     ar: 'وداعا لمجموعات واتساب المزعجة: تنبيهات الغياب الفورية، الواجبات، مواعيد منظمة وسرية تامة للأرقام الشخصية.',
     en: 'Replace chaotic WhatsApp groups: live absence alerts, homework, structured meetings and complete privacy for personal phone numbers.',
+  },
+  'pricing.pillar.campusTitle': {
+    fr: 'Wasel Campus & Vie Scolaire',
+    ar: 'واصل كامبوس والحياة المدرسية',
+    en: 'Wasel Campus & School Life',
+  },
+  'pricing.pillar.campusCopy': {
+    fr: 'Portail dédié pour vos familles inscrites : partenariats avec carte membre QR, kits rentrée, clubs, sorties à autorisation numérique signée, objets trouvés, bourse aux livres et covoiturage modéré.',
+    ar: 'فضاء مخصص للأولياء المسجلين: شراكات ببطاقة QR، حقائب الدخول، نوادي، خرجات بترخيص رقمي، مفقودات، تبادل الكتب ونقل تشاركي مراقب.',
+    en: 'Dedicated portal for enrolled families: partner perks with QR member card, school kits, clubs, digital trip permissions, lost & found, book exchange and moderated carpooling.',
   },
   'pricing.sim.title': {
     fr: 'Simulez votre budget annuel en DA',
@@ -597,9 +617,9 @@ export const landingTranslations: TranslationMap = {
     en: 'Run your entire private school from one trusted application.',
   },
   'landing.hero.subtitle': {
-    fr: 'Reliez direction, secrétariat, enseignants, parents, infirmerie, cantine et transport scolaire sur le web et sur mobile (Android & iOS) — pensé pour le calendrier dimanche–jeudi, les 3 trimestres, le barème /20 et l\'écolage en DA.',
-    ar: 'اربط الإدارة والأمانة والأساتذة والأولياء والتمريض والمطعم والنقل المدرسي عبر الويب والهاتف (أندرويد وiOS) — مصمم لنظام الأحد–الخميس، الفصول الثلاثة، التنقيط من 20 والتحصيل بالدينار الجزائري.',
-    en: 'Connect administration, teachers, parents, infirmary, canteen and school buses on web and mobile (Android & iOS) — built for Algeria\'s Sunday–Thursday week, 3 trimesters, /20 grading and DZD tuition.',
+    fr: 'Reliez direction, secrétariat, enseignants, parents, infirmerie, cantine, transport scolaire et le portail Wasel Campus sur le web et sur mobile (Android & iOS) — pensé pour le calendrier dimanche–jeudi, les 3 trimestres, le barème /20 et l\'écolage en DA.',
+    ar: 'اربط الإدارة والأمانة والأساتذة والأولياء والتمريض والمطعم والنقل المدرسي وبوابة واصل كامبوس عبر الويب والهاتف (أندرويد وiOS) — مصمم لنظام الأحد–الخميس، الفصول الثلاثة، التنقيط من 20 والتحصيل بالدينار الجزائري.',
+    en: 'Connect administration, teachers, parents, infirmary, canteen, school buses and the Wasel Campus portal on web and mobile (Android & iOS) — built for Algeria\'s Sunday–Thursday week, 3 trimesters, /20 grading and DZD tuition.',
   },
   'landing.hero.pill1': {
     fr: 'Arabe (RTL) · Français · Anglais',
@@ -750,6 +770,11 @@ export const landingTranslations: TranslationMap = {
     fr: 'Bus & Cantine',
     ar: 'الحافلة والمطعم',
     en: 'Bus & Canteen',
+  },
+  'landing.preview.tab.campus': {
+    fr: 'Wasel Campus',
+    ar: 'واصل كامبوس',
+    en: 'Wasel Campus',
   },
   'landing.preview.dir.school': {
     fr: 'Groupe Scolaire El Nour · Alger',
@@ -1016,6 +1041,71 @@ export const landingTranslations: TranslationMap = {
     ar: 'الحميات والتنبيهات: 3 خالٍ من الغلوتين · 2 سكري · 1 حساسية فول سوداني',
     en: 'Diets & alerts: 3 Gluten-free · 2 Diabetic · 1 Peanut allergy alert',
   },
+  'landing.preview.cmp.tripTitle': {
+    fr: 'Sortie pédagogique · Musée des Sciences',
+    ar: 'خرجة تربوية · متحف العلوم',
+    en: 'Field trip · Science Museum',
+  },
+  'landing.preview.cmp.tripMeta': {
+    fr: 'Jeudi 18 mars · 08:30–15:30 · Autorisation parentale numérique',
+    ar: 'الخميس 18 مارس · 08:30–15:30 · ترخيص رقمي من الولي',
+    en: 'Thursday Mar 18 · 08:30–15:30 · Digital parental consent',
+  },
+  'landing.preview.cmp.tripSpots': {
+    fr: '18 / 25 places',
+    ar: '18 / 25 مقعد',
+    en: '18 / 25 spots',
+  },
+  'landing.preview.cmp.tripCopy': {
+    fr: 'Testez la signature parentale en 1 clic : l\'administration exporte ensuite la liste des inscrits et autorisations signées en CSV.',
+    ar: 'جرّب الترخيص الرقمي بنقرة واحدة: تصدّر الإدارة بعدها قائمة المسجلين والتراخيص الموقعة في ملف CSV.',
+    en: 'Test 1-click digital consent: school staff export the signed participant and authorization list to CSV.',
+  },
+  'landing.preview.cmp.consentPending': {
+    fr: 'En attente de l\'autorisation parentale numérique pour Lina (4AP-A).',
+    ar: 'بانتظار الترخيص الرقمي للولي لتسجيل لينة (4 ابتدائي أ).',
+    en: 'Awaiting digital parental authorization for Lina (4AP-A).',
+  },
+  'landing.preview.cmp.consentDone': {
+    fr: 'Autorisation parentale signée et horodatée — Lina inscrite et direction notifiée.',
+    ar: 'تم توقيع الترخيص الرقمي وتسجيل لينة مع إشعار الإدارة فورا.',
+    en: 'Digital parental consent signed & timestamped — Lina enrolled and office notified.',
+  },
+  'landing.preview.cmp.consentSignBtn': {
+    fr: 'Autoriser & inscrire Lina',
+    ar: 'ترخيص وتسجيل لينة',
+    en: 'Authorize & enroll Lina',
+  },
+  'landing.preview.cmp.consentUndoBtn': {
+    fr: 'Réinitialiser l\'aperçu',
+    ar: 'إعادة ضبط المعاينة',
+    en: 'Reset preview',
+  },
+  'landing.preview.cmp.partnerTitle': {
+    fr: 'Avantages Partenaires · Librairie & Kits Rentrée',
+    ar: 'مزايا الشركاء · مكتبات وحقائب الدخول المدرسي',
+    en: 'Partner Perks · Bookstores & School Kits',
+  },
+  'landing.preview.cmp.partnerScope': {
+    fr: 'Réservé aux enseignants et parents d\'élèves inscrits dans l\'école',
+    ar: 'حصري للأساتذة وأولياء التلاميذ المسجلين في المؤسسة',
+    en: 'Exclusive to teachers and parents with enrolled children',
+  },
+  'landing.preview.cmp.cardLabel': {
+    fr: 'Carte Membre WaselEdu · Code -20% WASEL20',
+    ar: 'بطاقة عضو واصل إيدو · رمز خصم WASEL20',
+    en: 'WaselEdu Member Card · -20% Code WASEL20',
+  },
+  'landing.preview.cmp.cardCopy': {
+    fr: 'QR code mensuel signé à présenter en boutique partenaire, plus commande de kits rentrée et stages de soutien.',
+    ar: 'رمز QR شهري موثق يُعرض لدى الشركاء، إضافة إلى طلب حقائب الدخول ودروس الدعم.',
+    en: 'Signed monthly QR code for partner shops, plus back-to-school kits and tutoring registration.',
+  },
+  'landing.preview.cmp.communityLine': {
+    fr: 'Entraide modérée par le secrétariat : objets trouvés, bourse aux livres/uniformes et covoiturage vérifié entre parents.',
+    ar: 'تعاون مدرسي مراقب من الأمانة: المفقودات، تبادل الكتب والمآزر والنقل التشاركي الموثق بين الأولياء.',
+    en: 'Office-moderated community: lost & found, second-hand books/uniforms and verified parent carpooling.',
+  },
   'landing.compare.eyebrow': {
     fr: 'AVANT / APRÈS',
     ar: 'قبل وبعد',
@@ -1100,6 +1190,21 @@ export const landingTranslations: TranslationMap = {
     fr: 'Effectif cuisine calculé à l\'appel du matin ; pointage bus hors-ligne avec verrou anti-oubli.',
     ar: 'حساب وجبات المطبخ مع المناداة؛ تسجيل الحافلة دون اتصال مع قفل منع نسيان التلاميذ.',
     en: 'Kitchen headcount synced to roll call; offline bus check-in with forgotten-child lock.',
+  },
+  'landing.compare.r5Topic': {
+    fr: 'Planning, Sorties & Vie scolaire',
+    ar: 'الجدول، الخرجات والحياة المدرسية',
+    en: 'Timetable, Trips & School Life',
+  },
+  'landing.compare.r5Old': {
+    fr: 'Emplois du temps papier, autorisations de sortie perdues et bons plans éparpillés sur les réseaux.',
+    ar: 'جداول ورقية، تراخيص خرجات ضائعة وإعلانات متفرقة على مواقع التواصل.',
+    en: 'Paper timetables, lost permission slips and scattered announcements.',
+  },
+  'landing.compare.r5New': {
+    fr: 'Planning fixe année/trimestre + rattrapages, autorisations numériques signées et Wasel Campus (partenariats QR, clubs, entraide modérée).',
+    ar: 'جدول ثابت للفصل أو السنة مع التعويضات، تراخيص رقمية موقعة وبوابة واصل كامبوس (شراكات QR، نوادي وتعاون مراقب).',
+    en: 'Fixed term/year timetable + makeups, signed digital permissions and Wasel Campus (QR perks, clubs, moderated community).',
   },
   'landing.security.eyebrow': {
     fr: 'SÉCURITÉ & SOUVERAINETÉ',

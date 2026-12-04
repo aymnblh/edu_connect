@@ -10,6 +10,7 @@ import {
   Gift,
   HeartHandshake,
   ShieldCheck,
+  Sparkles,
   Wallet,
 } from 'lucide-react';
 import { useLocale } from '../../lib/i18n';
@@ -18,6 +19,7 @@ import { SALES_EMAIL } from '../../lib/salesConfig';
 const FEATURE_KEYS = [
   'pricing.f.grades',
   'pricing.f.attendance',
+  'pricing.f.schedule',
   'pricing.f.reportCards',
   'pricing.f.messages',
   'pricing.f.fees',
@@ -25,6 +27,7 @@ const FEATURE_KEYS = [
   'pricing.f.monthly',
   'pricing.f.canteen',
   'pricing.f.transport',
+  'pricing.f.campus',
   'pricing.f.apps',
   'pricing.f.security',
 ];
@@ -53,6 +56,12 @@ const PILLARS = [
     icon: HeartHandshake,
     titleKey: 'pricing.pillar.parentsTitle',
     copyKey: 'pricing.pillar.parentsCopy',
+  },
+  {
+    key: 'campus',
+    icon: Sparkles,
+    titleKey: 'pricing.pillar.campusTitle',
+    copyKey: 'pricing.pillar.campusCopy',
   },
 ] as const;
 

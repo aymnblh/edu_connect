@@ -40,6 +40,7 @@ const COMPARE_ROWS = [
   { key: 'r2', topic: 'landing.compare.r2Topic', oldKey: 'landing.compare.r2Old', newKey: 'landing.compare.r2New' },
   { key: 'r3', topic: 'landing.compare.r3Topic', oldKey: 'landing.compare.r3Old', newKey: 'landing.compare.r3New' },
   { key: 'r4', topic: 'landing.compare.r4Topic', oldKey: 'landing.compare.r4Old', newKey: 'landing.compare.r4New' },
+  { key: 'r5', topic: 'landing.compare.r5Topic', oldKey: 'landing.compare.r5Old', newKey: 'landing.compare.r5New' },
 ] as const;
 
 const SECURITY_ITEMS = [

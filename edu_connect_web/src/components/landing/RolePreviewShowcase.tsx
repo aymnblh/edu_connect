@@ -8,18 +8,22 @@ import {
   Bus,
   CheckCircle2,
   Clock,
+  FileCheck2,
+  Gift,
+  PackageSearch,
   Presentation,
   QrCode,
   Receipt,
   ShieldCheck,
   Smartphone,
+  Sparkles,
   Users,
   Utensils,
   WifiOff,
 } from 'lucide-react';
 import { useLocale } from '../../lib/i18n';
 
-type PreviewRole = 'director' | 'teacher' | 'parent' | 'services';
+type PreviewRole = 'director' | 'teacher' | 'parent' | 'services' | 'campus';
 type AttendanceChoice = 'present' | 'absent' | 'late';
 type BusStudentStatus = 'boarded' | 'dropped';
 
@@ -28,6 +32,7 @@ const ROLE_TABS: Array<{ id: PreviewRole; icon: typeof Building2; labelKey: stri
   { id: 'teacher', icon: Presentation, labelKey: 'landing.preview.tab.teacher' },
   { id: 'parent', icon: Users, labelKey: 'landing.preview.tab.parent' },
   { id: 'services', icon: Bus, labelKey: 'landing.preview.tab.services' },
+  { id: 'campus', icon: Sparkles, labelKey: 'landing.preview.tab.campus' },
 ];
 
 /** Interactive 4-role workspace preview allowing visitors to click live WaselEdu scenarios. */
@@ -47,6 +52,7 @@ export default function RolePreviewShowcase() {
     b3: 'dropped',
   });
   const [delayAlertSent, setDelayAlertSent] = useState(false);
+  const [tripAuthorized, setTripAuthorized] = useState(false);
 
   const teacherStudents = [
     { id: 's1', name: locale === 'ar' ? 'ياسين خالدي' : 'Yacine Khaldi' },
@@ -452,6 +458,78 @@ export default function RolePreviewShowcase() {
                 <div className="preview-live-banner">
                   <AlertTriangle size={16} aria-hidden="true" />
                   <span>{t('landing.preview.srv.canteenDiets')}</span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'campus' && (
+            <div className="preview-services">
+              <div className="preview-service-card">
+                <div className="preview-topbar">
+                  <div>
+                    <strong>{t('landing.preview.cmp.tripTitle')}</strong>
+                    <span>{t('landing.preview.cmp.tripMeta')}</span>
+                  </div>
+                  <span className="status-badge status-badge--active">
+                    <FileCheck2 size={13} aria-hidden="true" /> {t('landing.preview.cmp.tripSpots')}
+                  </span>
+                </div>
+
+                <p style={{ margin: '0.5rem 0 0.85rem', fontSize: '0.9rem', color: 'var(--text-muted, #556661)' }}>
+                  {t('landing.preview.cmp.tripCopy')}
+                </p>
+
+                <div
+                  className={`preview-lock-banner ${tripAuthorized ? 'preview-lock-banner--ok' : 'preview-lock-banner--blocked'}`}
+                >
+                  {tripAuthorized ? (
+                    <>
+                      <CheckCircle2 size={16} aria-hidden="true" />
+                      <span>{t('landing.preview.cmp.consentDone')}</span>
+                    </>
+                  ) : (
+                    <>
+                      <FileCheck2 size={16} aria-hidden="true" />
+                      <span>{t('landing.preview.cmp.consentPending')}</span>
+                    </>
+                  )}
+                </div>
+
+                <div className="preview-bus-footer">
+                  <button
+                    type="button"
+                    className={`btn btn-compact ${tripAuthorized ? 'btn-secondary' : 'btn-primary'}`}
+                    onClick={() => setTripAuthorized((prev) => !prev)}
+                  >
+                    <FileCheck2 size={14} aria-hidden="true" />
+                    {tripAuthorized
+                      ? t('landing.preview.cmp.consentUndoBtn')
+                      : t('landing.preview.cmp.consentSignBtn')}
+                  </button>
+                </div>
+              </div>
+
+              <div className="preview-service-card">
+                <div className="preview-topbar">
+                  <div>
+                    <strong>{t('landing.preview.cmp.partnerTitle')}</strong>
+                    <span>{t('landing.preview.cmp.partnerScope')}</span>
+                  </div>
+                  <Gift size={18} aria-hidden="true" />
+                </div>
+
+                <div className="preview-side-card" style={{ marginBottom: '0.75rem' }}>
+                  <div className="preview-side-head">
+                    <span>{t('landing.preview.cmp.cardLabel')}</span>
+                    <QrCode size={18} aria-hidden="true" />
+                  </div>
+                  <p>{t('landing.preview.cmp.cardCopy')}</p>
+                </div>
+
+                <div className="preview-live-banner">
+                  <PackageSearch size={16} aria-hidden="true" />
+                  <span>{t('landing.preview.cmp.communityLine')}</span>
                 </div>
               </div>
             </div>
