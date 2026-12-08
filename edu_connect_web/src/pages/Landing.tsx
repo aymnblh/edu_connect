@@ -24,8 +24,6 @@ import {
   DirectorFaqSection,
   OnboardingStepsSection,
   PricingPillarsGrid,
-  PricingPlanCard,
-  PricingSimulatorCard,
 } from '../components/landing/PricingSections';
 import RolePreviewShowcase from '../components/landing/RolePreviewShowcase';
 import { useWorkspace } from '../contexts/useWorkspace';
@@ -105,7 +103,6 @@ export default function Landing() {
             <a href="#apercu" onClick={() => setMobileMenuOpen(false)}>{t('landing.nav.preview')}</a>
             <a href="#modules" onClick={() => setMobileMenuOpen(false)}>{t('landing.nav.modules')}</a>
             <a href="#comparatif" onClick={() => setMobileMenuOpen(false)}>{t('landing.nav.compare')}</a>
-            <a href="#tarifs" onClick={() => setMobileMenuOpen(false)}>{t('landing.nav.pricing')}</a>
             <a href="#faq" onClick={() => setMobileMenuOpen(false)}>{t('landing.nav.faq')}</a>
             <div className="landing-nav-mobile-actions">
               <InstallAppButton variant="nav" onAfterClick={() => setMobileMenuOpen(false)} />
@@ -315,16 +312,11 @@ export default function Landing() {
           </div>
         </section>
 
-        <div id="tarifs" className="landing-band-alt landing-pricing-band">
-          <PricingPlanCard />
-          <PricingSimulatorCard />
-        </div>
-
-        <div className="landing-steps-band">
+        <div className="landing-band-alt">
           <OnboardingStepsSection />
         </div>
 
-        <div className="landing-band-alt landing-faq-band">
+        <div className="landing-faq-band">
           <DirectorFaqSection id="faq" />
         </div>
 
@@ -368,7 +360,6 @@ export default function Landing() {
               <li><Link to="/login">{t('landing.nav.login')}</Link></li>
               <li><Link to="/register-school">{t('pricing.signUp')}</Link></li>
               <li><Link to="/activate">{t('landing.footer.activate')}</Link></li>
-              <li><Link to="/pricing">{t('landing.footer.pricingPage')}</Link></li>
             </ul>
           </div>
 

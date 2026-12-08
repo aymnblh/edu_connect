@@ -226,125 +226,15 @@ export const landingTranslations: TranslationMap = {
     ar: 'الذهاب إلى WaselEdu',
     en: 'Go to WaselEdu',
   },
-  'pricing.kicker': {
-    fr: 'Pour les écoles privées',
-    ar: 'للمدارس الخاصة',
-    en: 'For private schools',
-  },
-  'pricing.title': {
-    fr: 'Toute l\'école dans une seule application',
-    ar: 'كل المدرسة في تطبيق واحد',
-    en: 'Your whole school in one app',
-  },
-  'pricing.copy': {
-    fr: 'Direction, enseignants et parents reliés, sur le web et sur mobile, en arabe, français et anglais.',
-    ar: 'الإدارة والأساتذة والأولياء مترابطون، على الويب والهاتف، بالعربية والفرنسية والإنجليزية.',
-    en: 'Administration, teachers and parents connected, on the web and on phones, in Arabic, French and English.',
-  },
-  'pricing.trial': {
-    fr: 'Le premier trimestre est offert',
-    ar: 'الفصل الأول مجاني',
-    en: 'Your first trimester is free',
-  },
-  'pricing.trialCopy': {
-    fr: 'Après l\'activation de votre école, vous utilisez tout gratuitement jusqu\'à la fin du trimestre en cours (ou du suivant s\'il reste moins d\'un mois).',
-    ar: 'بعد تفعيل مدرستك، تستعمل كل شيء مجانا حتى نهاية الفصل الجاري (أو الفصل الموالي إذا بقي أقل من شهر).',
-    en: 'Once your school is activated, everything is free until the end of the current trimester (or the next one if less than a month is left).',
-  },
-  'pricing.included': {
-    fr: 'Tout est inclus',
-    ar: 'كل شيء مشمول',
-    en: 'Everything included',
-  },
-  'pricing.f.grades': {
-    fr: 'Notes, moyennes et validation par la direction',
-    ar: 'النقاط والمعدلات والمصادقة من الإدارة',
-    en: 'Grades, averages and approval by the administration',
-  },
-  'pricing.f.attendance': {
-    fr: 'Appel en classe et alerte immédiate aux parents',
-    ar: 'المناداة وتنبيه فوري للأولياء',
-    en: 'Attendance with instant alerts to parents',
-  },
-  'pricing.f.schedule': {
-    fr: 'Emploi du temps hebdomadaire coloré (fixe par trimestre ou toute l\'année) et remplacements',
-    ar: 'جدول حصص أسبوعي بالألوان (ثابت للفصل أو طوال السنة) وإدارة الحصص التعويضية',
-    en: 'Color-coded weekly timetable (fixed per term or full year) and makeup sessions',
-  },
-  'pricing.f.reportCards': {
-    fr: 'Bulletins avec distinctions et QR de vérification',
-    ar: 'كشوف النقاط مع التمييز ورمز QR للتحقق',
-    en: 'Report cards with distinctions and a verification QR',
-  },
-  'pricing.f.messages': {
-    fr: 'Messagerie, annonces et rendez-vous parents',
-    ar: 'الرسائل والإعلانات ومواعيد الأولياء',
-    en: 'Messages, announcements and parent meetings',
-  },
-  'pricing.f.fees': {
-    fr: 'Frais scolaires, reçus et rappels',
-    ar: 'المصاريف المدرسية والوصولات والتذكيرات',
-    en: 'School fees, receipts and reminders',
-  },
-  'pricing.f.health': {
-    fr: 'Fiche santé et infirmerie (données chiffrées)',
-    ar: 'البطاقة الصحية والتمريض (بيانات مشفرة)',
-    en: 'Health sheets and infirmary (encrypted data)',
-  },
-  'pricing.f.monthly': {
-    fr: 'Bilan mensuel et suivi des élèves en difficulté',
-    ar: 'الحصيلة الشهرية ومتابعة التلاميذ المتعثرين',
-    en: 'Monthly report and early warning on struggling students',
-  },
-  'pricing.f.apps': {
-    fr: 'Application mobile pour les parents et les enseignants',
-    ar: 'تطبيق للهاتف للأولياء والأساتذة',
-    en: 'Mobile app for parents and teachers',
-  },
-  'pricing.f.security': {
-    fr: 'Données isolées par école, journal d\'activité',
-    ar: 'بيانات معزولة لكل مدرسة وسجل نشاط',
-    en: 'Data isolated per school, activity log',
-  },
-  'pricing.price': {
-    fr: 'Tarif unique tout inclus : 3 000 DA / élève / an (soit 250 DA / mois ou 1 000 DA / trimestre).',
-    ar: 'سعر موحد شامل لكل الوحدات: 3,000 دج / تلميذ / سنة (أي 250 دج / شهر أو 1,000 دج / فصل).',
-    en: 'Simple all-inclusive rate: 3,000 DZD / student / year (250 DZD / month or 1,000 DZD / trimester).',
-  },
-  'pricing.referral': {
-    fr: 'Recommandé par une autre école ? Indiquez son code à l\'inscription : deux mois offerts à chacune dès le 1er règlement.',
-    ar: 'رشّحتك مدرسة أخرى؟ أدخل رمزها عند التسجيل: شهران مجانيان لكل واحدة فور أول تسديد.',
-    en: 'Recommended by another school? Enter its code when you sign up: two months free for each upon first payment.',
-  },
   'pricing.signUp': {
     fr: 'Inscrire mon école',
     ar: 'تسجيل مدرستي',
     en: 'Sign up my school',
   },
-  'pricing.demo': {
-    fr: 'Essayer la démo',
-    ar: 'تجربة العرض',
-    en: 'Try the demo',
-  },
   'pricing.contact': {
     fr: 'Nous contacter',
     ar: 'اتصل بنا',
     en: 'Contact us',
-  },
-  'pricing.f.canteen': {
-    fr: 'Cantine scolaire (menus, allergènes, absents déduits automatiquement, facturation)',
-    ar: 'المطعم المدرسي (القوائم، مسببات الحساسية، خصم الغائبين تلقائيا والفوترة)',
-    en: 'School canteen (menus, allergens, absentees automatically excluded, billing)',
-  },
-  'pricing.f.transport': {
-    fr: 'Transport scolaire (pointage bus hors-ligne, alerte retard, verrou anti-oubli d\'enfant)',
-    ar: 'النقل المدرسي (تسجيل الصعود والنزول دون اتصال، تنبيه التأخر، قفل منع نسيان التلميذ)',
-    en: 'School transport (offline bus check-in, delay alert, forgotten-child safety lock)',
-  },
-  'pricing.f.campus': {
-    fr: 'Portail Wasel Campus (partenariats & carte QR, kits rentrée, clubs, sorties à autorisation numérique, objets trouvés, entraide modérée)',
-    ar: 'بوابة واصل كامبوس (شراكات وبطاقة QR، حقائب الدخول، نوادي، خرجات بترخيص رقمي، مفقودات وتعاون مراقب)',
-    en: 'Wasel Campus portal (partnerships & QR card, school kits, clubs, digital trip consent, lost & found, moderated community)',
   },
   'pricing.brochure': {
     fr: 'Brochure imprimable (PDF)',
@@ -410,71 +300,6 @@ export const landingTranslations: TranslationMap = {
     fr: 'Portail dédié pour vos familles inscrites : partenariats avec carte membre QR, kits rentrée, clubs, sorties à autorisation numérique signée, objets trouvés, bourse aux livres et covoiturage modéré.',
     ar: 'فضاء مخصص للأولياء المسجلين: شراكات ببطاقة QR، حقائب الدخول، نوادي، خرجات بترخيص رقمي، مفقودات، تبادل الكتب ونقل تشاركي مراقب.',
     en: 'Dedicated portal for enrolled families: partner perks with QR member card, school kits, clubs, digital trip permissions, lost & found, book exchange and moderated carpooling.',
-  },
-  'pricing.sim.title': {
-    fr: 'Simulez votre budget annuel en DA',
-    ar: 'احسب الميزانية السنوية التقريبية بالدينار الجزائري',
-    en: 'Estimate your annual budget in DZD',
-  },
-  'pricing.sim.subtitle': {
-    fr: 'Ajustez le curseur selon l\'effectif de votre école : tarif unique transparent de 3 000 DA / élève / an, tous modules inclus.',
-    ar: 'حرّك المؤشر حسب عدد تلاميذ مدرستك: سعر موحد وشفاف 3,000 دج / تلميذ / سنة، جميع الوحدات مشمولة.',
-    en: 'Adjust the slider to your school size: flat transparent rate of 3,000 DZD / student / year, all modules included.',
-  },
-  'pricing.sim.studentsLabel': {
-    fr: 'Effectif estimé',
-    ar: 'العدد التقديري للتلاميذ',
-    en: 'Estimated enrollment',
-  },
-  'pricing.sim.studentsUnit': {
-    fr: '{count} élèves',
-    ar: '{count} تلميذ',
-    en: '{count} students',
-  },
-  'pricing.sim.tierLabel': {
-    fr: 'Formule unique',
-    ar: 'الصيغة الموحدة',
-    en: 'Unified plan',
-  },
-  'pricing.sim.tier.unified': {
-    fr: 'Tout inclus · 3 000 DA / élève / an (1 000 DA / trimestre · 250 DA / mois)',
-    ar: 'شامل الكل · 3,000 دج / تلميذ / سنة (1,000 دج / فصل · 250 دج / شهر)',
-    en: 'All-inclusive · 3,000 DZD / student / year (1,000 DZD / term · 250 DZD / month)',
-  },
-  'pricing.sim.tier.essential': {
-    fr: 'Tout inclus · 3 000 DA / élève / an',
-    ar: 'شامل الكل · 3,000 دج / تلميذ / سنة',
-    en: 'All-inclusive · 3,000 DZD / student / year',
-  },
-  'pricing.sim.tier.growth': {
-    fr: 'Tout inclus · 3 000 DA / élève / an',
-    ar: 'شامل الكل · 3,000 دج / تلميذ / سنة',
-    en: 'All-inclusive · 3,000 DZD / student / year',
-  },
-  'pricing.sim.tier.campus': {
-    fr: 'Tout inclus · 3 000 DA / élève / an',
-    ar: 'شامل الكل · 3,000 دج / تلميذ / سنة',
-    en: 'All-inclusive · 3,000 DZD / student / year',
-  },
-  'pricing.sim.annualEstimate': {
-    fr: 'Budget annuel (tout inclus)',
-    ar: 'الميزانية السنوية (شامل الكل)',
-    en: 'Annual budget (all-inclusive)',
-  },
-  'pricing.sim.perStudentMonth': {
-    fr: 'Soit {monthly} DA / élève / mois · {trimester} DA / élève / trimestre',
-    ar: 'أي {monthly} دج / تلميذ / شهر · {trimester} دج / تلميذ / فصل',
-    en: '{monthly} DZD / student / month · {trimester} DZD / student / term',
-  },
-  'pricing.sim.trimesterEstimate': {
-    fr: 'Équivalent par trimestre : {amount}',
-    ar: 'المعادل لكل فصل: {amount}',
-    en: 'Equivalent per trimester: {amount}',
-  },
-  'pricing.sim.disclaimer': {
-    fr: 'Tarif unique de 3 000 DA / élève / an, tous les modules inclus. Offre Écoles Pionnières : −20 % la 1re année (soit 2 400 DA / élève) pour les 10 premières écoles, plus 2 mois offerts par parrainage. 1er trimestre 100 % gratuit.',
-    ar: 'سعر موحد 3,000 دج / تلميذ / سنة شامل لجميع الوحدات. عرض المدارس الرائدة: خصم 20% للسنة الأولى (2,400 دج / تلميذ) لأول 10 مدارس، مع شهرين مجانيين عند الترشيح. الفصل الأول مجاني 100%.',
-    en: 'Flat rate of 3,000 DZD / student / year with every module included. Pioneer Schools Offer: 20% off year 1 (2,400 DZD / student) for the first 10 schools, plus 2 free referral months. First trimester is 100% free.',
   },
   'pricing.stepsTitle': {
     fr: 'Votre école opérationnelle en 24 heures',
@@ -562,19 +387,9 @@ export const landingTranslations: TranslationMap = {
     en: 'How do the free first trimester and school referral program work?',
   },
   'pricing.faq.a5': {
-    fr: 'Dès l\'activation de votre école, toutes les fonctionnalités sont gratuites jusqu\'à la fin du trimestre en cours — ou jusqu\'à la fin du trimestre suivant s\'il reste moins de 30 jours. Les 10 premières Écoles Pionnières bénéficient en plus de −20 % la 1re année, et le code parrainage ajoute 2 mois offerts à chaque école dès le premier règlement du filleul.',
-    ar: 'بمجرد تفعيل مدرستك، تستفيد من جميع المزايا مجانا حتى نهاية الفصل الحالي — أو نهاية الفصل الموالي إذا بقي أقل من 30 يوما. وتستفيد أول 10 مدارس رائدة من خصم 20% للسنة الأولى، كما يمنح رمز الترشيح شهرين مجانيين لكل مدرسة فور أول تسديد للمدرسة المرشَّحة.',
-    en: 'Once your school is activated, everything is free until the end of the current trimester — or the next one if fewer than 30 days remain. The first 10 Pioneer Schools also receive 20% off year 1, and referral codes grant 2 bonus free months to both schools upon the referred school\'s first payment.',
-  },
-  'pricing.discoverLink': {
-    fr: 'Visite interactive',
-    ar: 'جولة تفاعلية',
-    en: 'Interactive tour',
-  },
-  'pricing.signInLink': {
-    fr: 'Se connecter',
-    ar: 'تسجيل الدخول',
-    en: 'Sign in',
+    fr: 'Dès l\'activation de votre école, toutes les fonctionnalités sont gratuites jusqu\'à la fin du trimestre en cours — ou jusqu\'à la fin du trimestre suivant s\'il reste moins de 30 jours. Le code parrainage ajoute également 2 mois offerts à chaque école.',
+    ar: 'بمجرد تفعيل مدرستك، تستفيد من جميع المزايا مجانا حتى نهاية الفصل الحالي — أو نهاية الفصل الموالي إذا بقي أقل من 30 يوما. كما يمنح رمز الترشيح شهرين مجانيين لكل مدرسة.',
+    en: 'Once your school is activated, everything is free until the end of the current trimester — or the next one if fewer than 30 days remain. Referral codes also grant 2 bonus free months to both schools.',
   },
   'landing.nav.preview': {
     fr: 'Aperçu par rôle',
@@ -590,11 +405,6 @@ export const landingTranslations: TranslationMap = {
     fr: 'Comparatif',
     ar: 'المقارنة',
     en: 'Comparison',
-  },
-  'landing.nav.pricing': {
-    fr: 'Tarifs',
-    ar: 'الأسعار',
-    en: 'Pricing',
   },
   'landing.nav.faq': {
     fr: 'FAQ',
@@ -1300,10 +1110,5 @@ export const landingTranslations: TranslationMap = {
     fr: 'Confidentialité & Conditions',
     ar: 'الخصوصية وشروط الاستخدام',
     en: 'Privacy & Terms',
-  },
-  'landing.footer.pricingPage': {
-    fr: 'Page Offre & Tarifs',
-    ar: 'صفحة العرض والأسعار',
-    en: 'Plans & Pricing page',
   },
 };

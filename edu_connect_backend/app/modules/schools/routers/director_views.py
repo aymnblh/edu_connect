@@ -248,6 +248,8 @@ async def student_file(
             "id": student.id,
             "full_name": student.full_name,
             "student_number": student.student_id,
+            "date_of_birth": student.date_of_birth.isoformat() if student.date_of_birth else None,
+            "place_of_birth": student.place_of_birth,
             "archived_at": student.archived_at,
             "archive_reason": student.archive_reason,
             "created_at": student.created_at,

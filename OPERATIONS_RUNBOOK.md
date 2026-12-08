@@ -207,7 +207,7 @@ Tokens of removed apps are deleted automatically when Firebase reports them as u
 - If the school signed up with another school's referral code, both get 2 months, once (`tenant_config.referral_rewarded_at`), and both directors are notified. The activation message says what was applied.
 - Distinction thresholds per school: `tenant_config.mentions`, e.g. `{"felicitations": 15, "encouragements": 13, "tableau_honneur": 11}` (defaults 16 / 14 / 12, on the average out of 20).
 - Public report card check: `GET /public/report-cards/{code}` (no account, 60 per hour per IP). A narrow RLS policy lets it read only the card with that code.
-- Optional web build variable `VITE_SALES_EMAIL` adds a "Nous contacter" button to /pricing.
+- Optional web build variable `VITE_SALES_EMAIL` adds a "Nous contacter" button and sales email to `/accueil`.
 
 ### Background jobs
 

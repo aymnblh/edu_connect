@@ -21,7 +21,6 @@ Disallow: /
 
 User-agent: *
 Allow: /accueil
-Allow: /pricing
 Allow: /policies
 Disallow: /director
 Disallow: /teacher

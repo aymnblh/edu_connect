@@ -2,12 +2,15 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BookOpen,
+  Calculator,
   Calendar,
   CalendarClock,
   ClipboardList,
+  GraduationCap,
   Megaphone,
   MessageSquare,
   NotebookText,
+  Plus,
   RefreshCw,
   UserCheck,
   Users,
@@ -16,11 +19,13 @@ import AnnouncementsPanel from '../components/AnnouncementsPanel';
 import DashboardActionGrid from '../components/DashboardActionGrid';
 import DirectMessagingPanel from '../components/DirectMessagingPanel';
 import { ClassHealthAlerts } from '../components/DirectorRecordsPanels';
+import HeaderDropdownMenu from '../components/HeaderDropdownMenu';
 import { TeacherMeetingsPanel } from '../components/MeetingsPanel';
 import TeacherAttendanceTab from '../components/teacher/TeacherAttendanceTab';
 import TeacherGradesTab from '../components/teacher/TeacherGradesTab';
 import TeacherHomeworkTab from '../components/teacher/TeacherHomeworkTab';
 import TeacherScheduleTab from '../components/teacher/TeacherScheduleTab';
+import TeacherVacationsTab from '../components/teacher/TeacherVacationsTab';
 import type { SemesterSummary } from '../components/schedule/types';
 import type {
   ClassCourse,
@@ -240,12 +245,92 @@ export default function TeacherDashboard() {
         </div>
       )}
 
-      <header className="dashboard-header">
-        <div className="badge dashboard-eyebrow">
-          <BookOpen size={14} /> {t('teacher.eyebrow')}
+      <header className="compact-workspace-header no-print">
+        <div className="compact-header-identity">
+          <span className="compact-header-icon" aria-hidden="true">
+            <BookOpen size={18} />
+          </span>
+          <div className="compact-header-titles">
+            <h1>{t('teacher.title')}</h1>
+            {selectedClass && <span className="compact-header-sub">{selectedClass.name}</span>}
+          </div>
         </div>
-        <h1>{t('teacher.title')}</h1>
-        <p>{t('teacher.subtitle')}</p>
+
+        <div className="compact-header-dropdowns">
+          {classes.length > 1 && selectedClass && (
+            <HeaderDropdownMenu
+              label={selectedClass.name}
+              icon={GraduationCap}
+              items={classes.map((cls) => ({
+                id: cls.id,
+                label: cls.name,
+                description: cls.subject || undefined,
+                active: cls.id === selectedClass.id,
+                onSelect: () => selectClass(cls),
+              }))}
+            />
+          )}
+          <HeaderDropdownMenu
+            label={t('parent.nav.communication')}
+            icon={MessageSquare}
+            active={activeTab === 'chat' || activeTab === 'meetings' || activeTab === 'announcements'}
+            items={[
+              {
+                id: 'chat',
+                label: t('teacher.tabChat'),
+                icon: MessageSquare,
+                active: activeTab === 'chat',
+                onSelect: () => setActiveTab('chat'),
+              },
+              {
+                id: 'meetings',
+                label: t('meetings.tab'),
+                icon: CalendarClock,
+                active: activeTab === 'meetings',
+                onSelect: () => setActiveTab('meetings'),
+              },
+              {
+                id: 'announcements',
+                label: t('announcements.tab'),
+                icon: Megaphone,
+                active: activeTab === 'announcements',
+                onSelect: () => setActiveTab('announcements'),
+              },
+            ]}
+          />
+          <HeaderDropdownMenu
+            label={t('header.quick.label')}
+            icon={Plus}
+            variant="primary"
+            align="end"
+            items={[
+              {
+                id: 'tqa-vacations',
+                label: t('vacations.teacher.pointNow'),
+                icon: Calculator,
+                onSelect: () => setActiveTab('vacations'),
+              },
+              {
+                id: 'tqa-grades',
+                label: t('teacher.tabGrades'),
+                icon: NotebookText,
+                onSelect: () => setActiveTab('grades'),
+              },
+              {
+                id: 'tqa-homework',
+                label: t('teacher.tabHomework'),
+                icon: ClipboardList,
+                onSelect: () => setActiveTab('homework'),
+              },
+              {
+                id: 'tqa-schedule',
+                label: t('teacher.tabSchedule'),
+                icon: Calendar,
+                onSelect: () => setActiveTab('schedule'),
+              },
+            ]}
+          />
+        </div>
       </header>
 
       {activeTab === 'classes' && selectedClass && (
@@ -265,6 +350,7 @@ export default function TeacherDashboard() {
                 : t('teacher.actions.noSessions'),
               icon: Calendar,
               onClick: () => setActiveTab('schedule'),
+              tone: 'indigo',
             },
             {
               id: 'attendance',
@@ -279,6 +365,7 @@ export default function TeacherDashboard() {
                 attendanceSectionRef.current?.scrollIntoView({ block: 'start' });
                 attendanceSectionRef.current?.focus({ preventScroll: true });
               },
+              tone: 'success',
             },
             {
               id: 'grades',
@@ -296,6 +383,7 @@ export default function TeacherDashboard() {
               detail: t('teacher.actions.homeworkDetail', { className: selectedClass.name }),
               icon: ClipboardList,
               onClick: () => setActiveTab('homework'),
+              tone: 'primary',
             },
           ]}
         />
@@ -335,30 +423,13 @@ export default function TeacherDashboard() {
           <Calendar size={16} /> {t('teacher.tabSchedule')}
         </button>
         <button
-          onClick={() => setActiveTab('chat')}
-          className={`tab-button ${activeTab === 'chat' ? 'tab-button--active' : ''}`}
-          role="tab"
-          aria-selected={activeTab === 'chat'}
-        >
-          <MessageSquare size={16} /> {t('teacher.tabChat')}
-        </button>
-        <button
           type="button"
-          onClick={() => setActiveTab('meetings')}
-          className={`tab-button ${activeTab === 'meetings' ? 'tab-button--active' : ''}`}
+          onClick={() => setActiveTab('vacations')}
+          className={`tab-button ${activeTab === 'vacations' ? 'tab-button--active' : ''}`}
           role="tab"
-          aria-selected={activeTab === 'meetings'}
+          aria-selected={activeTab === 'vacations'}
         >
-          <CalendarClock size={16} /> {t('meetings.tab')}
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('announcements')}
-          className={`tab-button ${activeTab === 'announcements' ? 'tab-button--active' : ''}`}
-          role="tab"
-          aria-selected={activeTab === 'announcements'}
-        >
-          <Megaphone size={16} /> {t('announcements.tab')}
+          <Calculator size={16} /> {t('vacations.teacher.tab')}
         </button>
       </div>
 
@@ -437,6 +508,10 @@ export default function TeacherDashboard() {
             onSelectClass={selectClass}
             addToast={addToast}
           />
+        )}
+
+        {!isLoading && activeTab === 'vacations' && (
+          <TeacherVacationsTab classes={classes} myId={myId} addToast={addToast} />
         )}
 
         {!isLoading && activeTab === 'chat' && (

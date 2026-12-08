@@ -83,7 +83,7 @@ and the backup settings `BACKUP_REMOTE_HOST`, `BACKUP_REMOTE_PATH`, `BACKUP_LOCA
 | Variable | Meaning |
 | --- | --- |
 | `VITE_API_BASE_URL` | **Required** for production builds: the API origin, e.g. `https://api.votre-domaine.dz`. `npm run check:env` validates it. |
-| `VITE_SALES_EMAIL` | Optional: adds a “Contact us” button to the public `/pricing` page. |
+| `VITE_SALES_EMAIL` | Optional: adds a “Contact us” button and sales email to the public `/accueil` landing page. |
 
 Variables are baked into the build; rebuild after changing them. Never put a
 secret in a `VITE_` variable: the built files are scanned for secrets in CI.

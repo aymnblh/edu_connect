@@ -215,7 +215,9 @@ async def create_student(
 
     student = Student(
         full_name=payload.full_name,
-        school_id=current_user.school_id
+        school_id=current_user.school_id,
+        date_of_birth=payload.date_of_birth,
+        place_of_birth=(payload.place_of_birth or "").strip() or None,
     )
     db.add(student)
     await db.commit()

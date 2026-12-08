@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
-import { FileCheck2, FileX2, Loader2 } from 'lucide-react';
+import { FileCheck2, FileSpreadsheet, FileX2, Loader2 } from 'lucide-react';
 import { api } from '../lib/api';
+import { downloadReportCardExcel } from '../lib/downloads';
 import { localeToIntl } from '../lib/formatters';
 import { useLocale } from '../lib/i18n';
 import { useConfirm } from './confirmContextValue';
@@ -36,6 +37,7 @@ export default function ReportCardsAdminPanel({ classes }: ReportCardsAdminPanel
   const [classId, setClassId] = useState('');
   const [semesterId, setSemesterId] = useState('');
   const [openStudentId, setOpenStudentId] = useState<string | null>(null);
+  const [exportingKey, setExportingKey] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
 
   const semestersQuery = useQuery<Semester[]>({
@@ -85,6 +87,24 @@ export default function ReportCardsAdminPanel({ classes }: ReportCardsAdminPanel
   const published = publishedQuery.data ?? [];
   const publishedAt = published[0]?.published_at;
   const openCard = cards.find((card) => card.student_id === openStudentId);
+
+  const handleExportExcel = async (studentId?: string) => {
+    if (!ready) return;
+    const key = studentId || 'class';
+    setExportingKey(key);
+    try {
+      await downloadReportCardExcel({
+        classId: selectedClassId,
+        semesterId: selectedSemesterId,
+        studentId,
+        lang: locale,
+      });
+    } catch (error) {
+      setNotice(errorMessage(error, t('reportCards.exportError')));
+    } finally {
+      setExportingKey(null);
+    }
+  };
 
   return (
     <section className="glass-card dashboard-card-pad">
@@ -159,6 +179,15 @@ export default function ReportCardsAdminPanel({ classes }: ReportCardsAdminPanel
               <FileX2 size={14} /> {t('reportCards.unpublish')}
             </button>
           )}
+          <button
+            type="button"
+            className="btn btn-secondary btn-compact"
+            disabled={Boolean(exportingKey) || cards.length === 0}
+            onClick={() => void handleExportExcel()}
+          >
+            {exportingKey === 'class' ? <Loader2 size={14} className="spin-icon" /> : <FileSpreadsheet size={14} />}
+            {t('reportCards.exportClassExcel')}
+          </button>
         </div>
       )}
       {notice && <p className="dashboard-section-copy" role="status">{notice}</p>}
@@ -176,6 +205,7 @@ export default function ReportCardsAdminPanel({ classes }: ReportCardsAdminPanel
                 <th>{t('reportCards.overall')}</th>
                 <th>{t('reportCards.rank')}</th>
                 <th>{t('reportCards.absencesShort')}</th>
+                <th>{t('reportCards.actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -189,13 +219,35 @@ export default function ReportCardsAdminPanel({ classes }: ReportCardsAdminPanel
                   <td>{card.overall_average === null ? '—' : card.overall_average.toFixed(2)}</td>
                   <td>{card.rank ? t('reportCards.rankOf', { rank: card.rank, size: card.class_size }) : '—'}</td>
                   <td>{card.attendance.absences}</td>
+                  <td>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-compact"
+                      disabled={Boolean(exportingKey)}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        void handleExportExcel(card.student_id);
+                      }}
+                    >
+                      {exportingKey === card.student_id ? <Loader2 size={14} className="spin-icon" /> : <FileSpreadsheet size={14} />}
+                      {t('reportCards.exportStudentExcel')}
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      {openCard && <ReportCardView data={openCard} draft />}
+      {openCard && (
+        <ReportCardView
+          data={openCard}
+          classId={selectedClassId}
+          semesterId={selectedSemesterId}
+          onExportError={(msg) => setNotice(msg)}
+          draft
+        />
+      )}
     </section>
   );
 }

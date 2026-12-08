@@ -1,6 +1,8 @@
-import { Award, Printer } from 'lucide-react';
+import { useState } from 'react';
+import { Award, FileSpreadsheet, Loader2, Printer } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useSchoolBranding } from '../lib/branding';
+import { downloadReportCardExcel } from '../lib/downloads';
 import { localeToIntl } from '../lib/formatters';
 import { useLocale } from '../lib/i18n';
 
@@ -44,16 +46,50 @@ type ReportCardViewProps = {
   data: ReportCardData;
   publishedAt?: string | null;
   draft?: boolean;
+  classId?: string;
+  semesterId?: string;
+  onExportError?: (message: string) => void;
 };
 
-export default function ReportCardView({ data, publishedAt, draft = false }: ReportCardViewProps) {
+export default function ReportCardView({
+  data,
+  publishedAt,
+  draft = false,
+  classId,
+  semesterId,
+  onExportError,
+}: ReportCardViewProps) {
   const { t, locale } = useLocale();
   const logo = useSchoolBranding().data?.logo;
+  const [exporting, setExporting] = useState(false);
+
+  const handleExport = async () => {
+    if (!classId || !semesterId) return;
+    setExporting(true);
+    try {
+      await downloadReportCardExcel({
+        classId,
+        semesterId,
+        studentId: data.student_id,
+        lang: locale,
+      });
+    } catch {
+      onExportError?.(t('reportCards.exportError'));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <div className="report-card-print">
       <div className="report-card-toolbar">
         {draft && <span className="badge badge-compact badge-warning">{t('reportCards.draft')}</span>}
+        {classId && semesterId && (
+          <button type="button" className="btn btn-secondary btn-compact" disabled={exporting} onClick={() => void handleExport()}>
+            {exporting ? <Loader2 size={14} className="spin-icon" /> : <FileSpreadsheet size={14} />}
+            {t('reportCards.exportStudentExcel')}
+          </button>
+        )}
         <button type="button" className="btn btn-secondary btn-compact" onClick={() => window.print()}>
           <Printer size={14} /> {t('reportCards.print')}
         </button>

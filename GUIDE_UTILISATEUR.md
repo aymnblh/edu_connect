@@ -117,7 +117,7 @@ Dans l'onglet « Vue d'ensemble », sous les indicateurs habituels, pour le trim
 ### Parrainage et offre
 - **Parrainez une école** (page d'accueil de la direction) : partagez votre code ou le lien d'inscription. Quand l'école parrainée est activée, **chacune reçoit 2 mois offerts**.
 - **Premier trimestre offert** : à l'activation, une nouvelle école utilise tout gratuitement jusqu'à la fin du trimestre en cours (ou du suivant s'il reste moins d'un mois).
-- La page publique **/pricing** (« Offre et tarifs », depuis la page de connexion) présente tout ce qui est inclus.
+- La page publique **/accueil** (« Découvrir la plateforme », depuis la page de connexion) présente l'ensemble des modules et un aperçu interactif par rôle.
 
 ### Direction sur mobile
 - L'accueil de la direction dans l'application montre la liste « Démarrer votre école », et deux raccourcis : **Bilan mensuel** et **Frais scolaires** (encaisser au guichet, relancer une famille ou tous les retards). La création des frais, les imports et les impressions restent sur le web.

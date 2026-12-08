@@ -24,6 +24,25 @@ class AppConstants {
     defaultValue: 'development',
   );
 
+  /// Public URL of the WaselEdu web app (e.g. https://app.educonnect.dz).
+  /// Used to open the Wasel Campus portal in the browser. Empty hides the entry.
+  static const String webAppUrl = String.fromEnvironment(
+    'WEB_APP_URL',
+    defaultValue: '',
+  );
+
+  /// Full Wasel Campus URL, or null when [webAppUrl] is not configured.
+  static Uri? get campusUri {
+    var base = webAppUrl.trim();
+    while (base.endsWith('/')) {
+      base = base.substring(0, base.length - 1);
+    }
+    if (base.isEmpty) return null;
+    final uri = Uri.tryParse('$base/campus');
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) return null;
+    return uri;
+  }
+
   /// Optional comma-separated SHA-256 fingerprints (hex or base64, with or
   /// without colons) of allowed leaf X.509 certificates for
   /// [apiBaseUrl]. When non-empty, native builds reject any certificate not

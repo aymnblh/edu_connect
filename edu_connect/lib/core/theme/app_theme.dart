@@ -41,41 +41,41 @@ class AppColors extends ThemeExtension<AppColors> {
   });
 
   static const light = AppColors(
-    cardBg: Color(0xFFFFFDF8),
-    cardBorder: Color(0xFFD8DDD6),
-    subtitleText: Color(0xFF63716D),
-    glassSurface: Color(0xFFF8F7F2),
-    tealAccent: Color(0xFF0D655D),
-    tealLight: Color(0xFFE5EEEA),
-    tealDark: Color(0xFF084C46),
-    successGreen: Color(0xFF247A59),
-    dangerRed: Color(0xFFB64B43),
-    warningAmber: Color(0xFF9A681C),
-    mutedText: Color(0xFF7A8580),
-    inputBg: Color(0xFFFFFDF8),
-    inputBorder: Color(0xFFD8DDD6),
-    dividerColor: Color(0xFFD8DDD6),
-    shimmerBase: Color(0xFFE5E7E0),
-    shimmerHighlight: Color(0xFFF8F7F2),
+    cardBg: Color(0xFFFFFFFF),
+    cardBorder: Color(0xFFE2E8F0),
+    subtitleText: Color(0xFF5B6B7F),
+    glassSurface: Color(0xFFF8FAFC),
+    tealAccent: Color(0xFF0D9488),
+    tealLight: Color(0xFFE6F7F5),
+    tealDark: Color(0xFF0F766E),
+    successGreen: Color(0xFF10B981),
+    dangerRed: Color(0xFFF43F5E),
+    warningAmber: Color(0xFFF59E0B),
+    mutedText: Color(0xFF64748B),
+    inputBg: Color(0xFFFFFFFF),
+    inputBorder: Color(0xFFE2E8F0),
+    dividerColor: Color(0xFFE2E8F0),
+    shimmerBase: Color(0xFFE2E8F0),
+    shimmerHighlight: Color(0xFFF8FAFC),
   );
 
   static const dark = AppColors(
-    cardBg: Color(0xFF1B2927),
-    cardBorder: Color(0xFF354641),
-    subtitleText: Color(0xFFA8B7B1),
-    glassSurface: Color(0xFF14211F),
-    tealAccent: Color(0xFF72B9AA),
-    tealLight: Color(0xFF294740),
-    tealDark: Color(0xFF9ACFC2),
-    successGreen: Color(0xFF72C69E),
-    dangerRed: Color(0xFFF0958D),
-    warningAmber: Color(0xFFD9AE68),
-    mutedText: Color(0xFF899B94),
-    inputBg: Color(0xFF14211F),
-    inputBorder: Color(0xFF435750),
-    dividerColor: Color(0xFF354641),
-    shimmerBase: Color(0xFF263835),
-    shimmerHighlight: Color(0xFF354641),
+    cardBg: Color(0xFF1E293B),
+    cardBorder: Color(0xFF334155),
+    subtitleText: Color(0xFF94A3B8),
+    glassSurface: Color(0xFF172033),
+    tealAccent: Color(0xFF2DD4BF),
+    tealLight: Color(0xFF134E4A),
+    tealDark: Color(0xFF5EEAD4),
+    successGreen: Color(0xFF34D399),
+    dangerRed: Color(0xFFFB7185),
+    warningAmber: Color(0xFFFBBF24),
+    mutedText: Color(0xFF94A3B8),
+    inputBg: Color(0xFF172033),
+    inputBorder: Color(0xFF334155),
+    dividerColor: Color(0xFF334155),
+    shimmerBase: Color(0xFF273449),
+    shimmerHighlight: Color(0xFF334155),
   );
 
   @override
@@ -148,33 +148,33 @@ extension AppThemeContext on BuildContext {
 
 class AppTheme {
   // ── Light Design Tokens ──────────────────────────────────────────────────
-  static const _primary = Color(0xFF0D655D);
-  static const _primaryDark = Color(0xFF084C46);
-  static const _primaryLight = Color(0xFFE5EEEA);
+  static const _primary = Color(0xFF0D9488);
+  static const _primaryDark = Color(0xFF0F766E);
+  static const _primaryLight = Color(0xFFE6F7F5);
   static const _onPrimary = Colors.white;
-  static const _accent = Color(0xFFA96F24);
-  static const _success = Color(0xFF247A59);
-  static const _warning = Color(0xFF9A681C);
-  static const _error = Color(0xFFB64B43);
-  static const _surface = Color(0xFFFFFDF8);
-  static const _scaffoldBg = Color(0xFFF3F1EB);
-  static const _surfaceSoft = Color(0xFFF8F7F2);
-  static const _textPrimary = Color(0xFF18302E);
-  static const _textSecondary = Color(0xFF63716D);
-  static const _border = Color(0xFFD8DDD6);
-  static const _inputFill = Color(0xFFFFFDF8);
-  static const _shadow = Color(0x0D18302E);
+  static const _accent = Color(0xFFF97316);
+  static const _success = Color(0xFF10B981);
+  static const _warning = Color(0xFFF59E0B);
+  static const _error = Color(0xFFF43F5E);
+  static const _surface = Color(0xFFFFFFFF);
+  static const _scaffoldBg = Color(0xFFF4F7FB);
+  static const _surfaceSoft = Color(0xFFF8FAFC);
+  static const _textPrimary = Color(0xFF0F172A);
+  static const _textSecondary = Color(0xFF5B6B7F);
+  static const _border = Color(0xFFE2E8F0);
+  static const _inputFill = Color(0xFFFFFFFF);
+  static const _shadow = Color(0x120F172A);
 
   // ── Dark Design Tokens ──────────────────────────────────────────────────
-  static const _primaryDarkTheme = Color(0xFF72B9AA);
-  static const _onPrimaryDark = Color(0xFF10201D);
-  static const _surfaceDark = Color(0xFF1B2927);
-  static const _scaffoldBgDark = Color(0xFF101B19);
-  static const _textPrimaryDark = Color(0xFFF5F3EB);
-  static const _textSecondaryDark = Color(0xFFA8B7B1);
-  static const _borderDark = Color(0xFF354641);
-  static const _inputFillDark = Color(0xFF14211F);
-  static const _errorDark = Color(0xFFF0958D);
+  static const _primaryDarkTheme = Color(0xFF2DD4BF);
+  static const _onPrimaryDark = Color(0xFF0F172A);
+  static const _surfaceDark = Color(0xFF1E293B);
+  static const _scaffoldBgDark = Color(0xFF0F172A);
+  static const _textPrimaryDark = Color(0xFFF8FAFC);
+  static const _textSecondaryDark = Color(0xFF94A3B8);
+  static const _borderDark = Color(0xFF334155);
+  static const _inputFillDark = Color(0xFF172033);
+  static const _errorDark = Color(0xFFFB7185);
   static const _shadowDark = Color(0x33000000);
 
   static TextTheme _getArabicBalancedTextTheme(
@@ -265,12 +265,12 @@ class AppTheme {
       // ── Cards ────────────────────────────────────────────────────────
       cardTheme: CardThemeData(
         color: _surface,
-        elevation: 0,
+        elevation: 1,
         shadowColor: _shadow,
         surfaceTintColor: Colors.transparent,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(16),
           side: const BorderSide(color: _border, width: 1),
         ),
       ),
@@ -283,7 +283,7 @@ class AppTheme {
           elevation: 0,
           shadowColor: _shadow,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(12),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           textStyle: TextStyle(
@@ -483,12 +483,12 @@ class AppTheme {
       // ── Cards ────────────────────────────────────────────────────────
       cardTheme: CardThemeData(
         color: _surfaceDark,
-        elevation: 0,
+        elevation: 1,
         shadowColor: _shadowDark,
         surfaceTintColor: Colors.transparent,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(16),
           side: const BorderSide(color: _borderDark, width: 1),
         ),
       ),
@@ -501,7 +501,7 @@ class AppTheme {
           elevation: 0,
           shadowColor: _shadowDark,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(12),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           textStyle: TextStyle(

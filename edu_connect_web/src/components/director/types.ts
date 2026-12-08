@@ -40,6 +40,8 @@ export interface Student {
   student_id?: string | null;
   linking_pin?: string | null;
   full_name: string;
+  date_of_birth?: string | null;
+  place_of_birth?: string | null;
   created_at: string;
   archived_at?: string | null;
   archive_reason?: string | null;
@@ -139,6 +141,8 @@ export type DirectorTab =
   | 'overview'
   | 'monthly'
   | 'fees'
+  | 'documents'
+  | 'vacations'
   | 'canteen'
   | 'transport'
   | 'students'

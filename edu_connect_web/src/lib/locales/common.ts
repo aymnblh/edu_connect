@@ -801,11 +801,6 @@ export const commonTranslations: TranslationMap = {
     ar: 'رمز من مدرسة شريكة',
     en: 'Code from a partner school',
   },
-  'login.pricing': {
-    fr: 'Offre et tarifs',
-    ar: 'العرض والأسعار',
-    en: 'Plans and pricing',
-  },
   'login.discoverLanding': {
     fr: 'Découvrir la plateforme',
     ar: 'اكتشاف المنصة',

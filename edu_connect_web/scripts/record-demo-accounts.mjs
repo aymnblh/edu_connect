@@ -1546,6 +1546,13 @@ function createDemoState() {
 
       if (path === '/announcements/') return announcements;
       if (path === '/meetings/slots') return meetingSlots;
+      if (path === '/documents/') return [];
+      if (path === '/documents/settings') return { enabled_types: ['school_certificate', 'enrollment_certificate'], fee_dzd: 0 };
+      if (path.match(/^\/documents\/student\/[^/]+\/payments$/)) return [];
+      if (path === '/vacations/summary') return { month: '2026-11', total_hours: 18, total_amount_dzd: 27000, pending_count: 0, teachers: [] };
+      if (path === '/vacations/sessions') return [];
+      if (path === '/vacations/profiles') return [];
+      if (path === '/vacations/my-today') return { sessions: [], total_hours: 0, estimated_amount_dzd: 0 };
       if (path.match(/^\/students\/[^/]+\/health$/)) {
         return {
           exists: true,
@@ -1780,7 +1787,7 @@ async function main() {
         document.head.appendChild(style);
         const cur = document.createElement('div');
         cur.id = 'demo-rec-cursor';
-        cur.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M4 2L20 11.5L12.5 13.5L9.5 21L4 2Z" fill="#0F3D36" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/></svg>';
+        cur.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M4 2L20 11.5L12.5 13.5L9.5 21L4 2Z" fill="#0D9488" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/></svg>';
         document.body.appendChild(cur);
         window.__cursorPos = window.__cursorPos || { x: 640, y: 360 };
         cur.style.left = window.__cursorPos.x + 'px';
@@ -1995,7 +2002,7 @@ async function main() {
   await hold(1500);
   await smoothScrollTo(0, 480);
 
-  await clickText('.management-tab', 'Bilan mensuel');
+  await clickText('.sidebar-link', 'Bilan mensuel');
   await waitForApp(`document.querySelector('.monthly-report')`, 'monthly report');
   await delay(450);
   await hold(1700);
@@ -2003,7 +2010,7 @@ async function main() {
   await hold(1500);
   await smoothScrollTo(0, 420);
 
-  await clickText('.management-tab', 'Planning');
+  await clickText('.sidebar-link', 'Emploi du temps');
   await waitForApp(`document.querySelector('.timetable-shell')`, 'director timetable');
   await delay(500);
   await hold(2000);
@@ -2011,7 +2018,7 @@ async function main() {
   await hold(1400);
   await smoothScrollTo(0, 400);
 
-  await clickText('.management-tab', 'Frais scolaires');
+  await clickText('.sidebar-link', 'Frais scolaires');
   await waitForApp(`document.querySelector('.fees-summary')`, 'fees panel');
   await delay(450);
   await hold(1700);
@@ -2019,7 +2026,7 @@ async function main() {
   await hold(1500);
   await smoothScrollTo(0, 400);
 
-  await clickText('.management-tab', 'Cantine');
+  await clickText('.sidebar-link', 'Cantine');
   await waitForApp(`document.body.innerText.includes('Effectif du jour')`, 'canteen panel');
   await delay(450);
   await hold(1500);
@@ -2028,7 +2035,7 @@ async function main() {
   await delay(300);
   await hold(1500);
 
-  await clickText('.management-tab', 'Transport');
+  await clickText('.sidebar-link', 'Transport');
   await waitForApp(`document.body.innerText.includes('Ligne 1 — Hydra')`, 'transport live');
   await delay(450);
   await hold(1500);
@@ -2037,7 +2044,7 @@ async function main() {
   await delay(300);
   await hold(1400);
 
-  await clickText('.management-tab', 'Bulletins');
+  await clickText('.sidebar-link', 'Bulletins');
   await waitForApp(`document.querySelector('.clickable-row')`, 'report cards admin');
   await delay(400);
   await hold(1100);
@@ -2048,7 +2055,7 @@ async function main() {
   await hold(1900);
   await smoothScrollTo(0, 420);
 
-  await clickText('.management-tab', 'Messagerie');
+  await clickText('.sidebar-link', 'Messagerie');
   await waitForApp(`document.querySelector('.chat-sim-container')`, 'director messages');
   await delay(450);
   await hold(1600);
@@ -2096,17 +2103,20 @@ async function main() {
   await hold(1500);
   await smoothScrollTo(0, 420);
 
-  await clickText('.teacher-page .dashboard-tabs [role="tab"]', 'Messagerie parents');
+  await clickText('.compact-header-dropdowns .header-dropdown-trigger', 'Communication');
+  await clickText('.header-dropdown-menu [role="menuitem"]', 'Messagerie parents');
   await waitForApp(`document.querySelector('.chat-sim-container')`, 'teacher chat');
   await delay(450);
   await hold(1700);
 
-  await clickText('.teacher-page .dashboard-tabs [role="tab"]', 'Rendez-vous');
+  await clickText('.compact-header-dropdowns .header-dropdown-trigger', 'Communication');
+  await clickText('.header-dropdown-menu [role="menuitem"]', 'Rendez-vous');
   await waitForApp(`document.body.innerText.includes('Nadia Benali')`, 'teacher meetings');
   await delay(400);
   await hold(1500);
 
-  await clickText('.teacher-page .dashboard-tabs [role="tab"]', 'Annonces');
+  await clickText('.compact-header-dropdowns .header-dropdown-trigger', 'Communication');
+  await clickText('.header-dropdown-menu [role="menuitem"]', 'Annonces');
   await waitForApp(`document.body.innerText.includes('Calendrier des compositions')`, 'teacher announcements');
   await delay(400);
   await hold(1500);

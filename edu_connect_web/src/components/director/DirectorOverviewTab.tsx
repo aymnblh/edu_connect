@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import {
   Activity,
   Award,
@@ -27,6 +27,16 @@ interface ClassPerformanceTooltipProps {
 }
 
 const emptyPendingAttendances: PendingAttendance[] = [];
+
+const CLASS_BAR_COLORS = [
+  '#0d9488',
+  '#4f46e5',
+  '#f59e0b',
+  '#f43f5e',
+  '#10b981',
+  '#8b5cf6',
+  '#0ea5e9',
+];
 
 function attendanceStatusLabel(status: PendingAttendance['status'], locale: Locale) {
   return translate(
@@ -364,8 +374,15 @@ export default function DirectorOverviewTab({ addToast }: { addToast: AddToastFn
               <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
               <XAxis dataKey="class_name" stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} dy={10} />
               <YAxis domain={[0, 20]} stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} dx={-10} />
-              <Tooltip cursor={{ fill: 'rgba(13,101,93,0.04)' }} content={<CustomTooltip />} />
-              <Bar dataKey="average_score" fill="var(--primary)" radius={[3, 3, 0, 0]} barSize={36} />
+              <Tooltip cursor={{ fill: 'rgba(13, 148, 136, 0.06)' }} content={<CustomTooltip />} />
+              <Bar dataKey="average_score" radius={[8, 8, 0, 0]} barSize={36}>
+                {(data?.class_performance ?? []).map((entry, index) => (
+                  <Cell
+                    key={entry.class_name || index}
+                    fill={CLASS_BAR_COLORS[index % CLASS_BAR_COLORS.length]}
+                  />
+                ))}
+              </Bar>
             </BarChart>
           </ResponsiveContainer>
         </div>

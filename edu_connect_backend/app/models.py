@@ -19,3 +19,5 @@ from app.modules.health.models import *
 from app.modules.canteen.models import *
 from app.modules.transport.models import *
 from app.modules.campus.models import *
+from app.modules.documents.models import *
+from app.modules.vacations.models import *

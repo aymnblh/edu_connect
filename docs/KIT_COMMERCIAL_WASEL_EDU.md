@@ -123,7 +123,7 @@ WaselEdu — `[Téléphone]` | `[Email]`
 ## 4. Scénario Chronométré de Démo Terrain en 10 Minutes
 
 ### Préparation avant de quitter le bureau
-1. Laptop/tablette chargé (ouvert sur l'environnement de démo en mode **Directeur** + un 2e onglet sur `/pricing`).
+1. Laptop/tablette chargé (ouvert sur l'environnement de démo en mode **Directeur** + un 2e onglet sur `/accueil`).
 2. Smartphone avec l'application **WaselEdu** connectée en mode **Parent** et **Enseignant** (ou **Chauffeur**).
 3. **3 documents papier imprimés** (idéalement avec le logo de l'école prospectée) :
    - Un **Bulletin trimestriel PDF** avec son QR code de vérification.

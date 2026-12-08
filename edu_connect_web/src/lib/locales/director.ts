@@ -322,9 +322,59 @@ export const directorTranslations: TranslationMap = {
     en: 'CSV template',
   },
   'director.students.importCsv': {
-    fr: 'Importer CSV',
-    ar: 'استيراد CSV',
-    en: 'Import CSV',
+    fr: 'Importer CSV / Excel',
+    ar: 'استيراد CSV / Excel',
+    en: 'Import CSV / Excel',
+  },
+  'director.students.templateXlsx': {
+    fr: 'Modèle Excel (.xlsx)',
+    ar: 'نموذج Excel (.xlsx)',
+    en: 'Excel Template (.xlsx)',
+  },
+  'director.students.addStudent': {
+    fr: 'Ajouter un élève',
+    ar: 'إضافة تلميذ',
+    en: 'Add student',
+  },
+  'director.students.editStudent': {
+    fr: "Modifier l'élève",
+    ar: 'تعديل بيانات التلميذ',
+    en: 'Edit student',
+  },
+  'director.students.fullName': {
+    fr: 'Nom et Prénom',
+    ar: 'اللقب والاسم',
+    en: 'Full name',
+  },
+  'director.students.dateOfBirth': {
+    fr: 'Date de naissance',
+    ar: 'تاريخ الازدياد',
+    en: 'Date of birth',
+  },
+  'director.students.placeOfBirth': {
+    fr: 'Lieu de naissance',
+    ar: 'مكان الازدياد',
+    en: 'Place of birth',
+  },
+  'director.students.classOptional': {
+    fr: 'Classe (optionnel)',
+    ar: 'القسم (اختياري)',
+    en: 'Class (optional)',
+  },
+  'director.students.noClass': {
+    fr: 'Aucune classe pour le moment',
+    ar: 'بدون قسم حالياً',
+    en: 'No class yet',
+  },
+  'director.toast.studentCreated': {
+    fr: 'Élève {name} ajouté.',
+    ar: 'تمت إضافة التلميذ {name}.',
+    en: 'Student {name} added.',
+  },
+  'director.toast.studentUpdated': {
+    fr: 'Informations de {name} mises à jour.',
+    ar: 'تم تحديث بيانات {name}.',
+    en: 'Updated {name}.',
   },
   'director.students.search': {
     fr: 'Rechercher par nom, identifiant ou PIN',

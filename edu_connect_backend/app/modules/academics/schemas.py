@@ -1,6 +1,6 @@
-from pydantic import BaseModel, EmailStr, Field, ConfigDict, model_validator
 from datetime import datetime
-from typing import List, Optional, Any
+from typing import Any, List, Literal, Optional
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 from app.models import UserRole, AttendanceStatus, RemarkType, ConversationType
 from app.modules.users.schemas import UserOut, StudentOut
 
@@ -50,6 +50,7 @@ class GradeCreate(BaseModel):
     subject: str = Field(min_length=1, max_length=255)
     score: float = Field(ge=0)
     max_score: float = Field(default=20.0, gt=0)
+    grade_type: Literal["controle", "devoir", "examen"] | None = None
     comment: str | None = None
 
     @model_validator(mode="after")

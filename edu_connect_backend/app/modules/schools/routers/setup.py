@@ -3,7 +3,7 @@ import csv
 import io
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import distinct, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,6 +12,7 @@ from app.core.audit import record_audit_event
 from app.core.security import get_current_user
 from app.db.database import get_db
 from app.models import Class, ClassCourse, ClassMember, Course, School, Semester, Student, StudentParent, User, UserRole
+from app.modules.schools.excel_import import build_student_import_template_xlsx
 
 router = APIRouter(prefix="/admin", tags=["School setup"])
 
@@ -20,10 +21,10 @@ ADMIN_ROLES = {UserRole.principal, UserRole.secretary}
 PARENT_COVERAGE_TARGET = 0.5
 
 TEMPLATE_ROWS = [
-    ("prenom", "nom", "classe"),
-    ("Amina", "Benali", "1AM-A"),
-    ("Yacine", "Haddad", "1AM-A"),
-    ("Nour", "Bensaid", "2AM-B"),
+    ("prenom", "nom", "classe", "date_naissance", "lieu_naissance"),
+    ("Amina", "Benali", "1AM-A", "2012-05-14", "Alger"),
+    ("Yacine", "Haddad", "1AM-A", "2012-11-03", "Oran"),
+    ("Nour", "Bensaid", "2AM-B", "2011-02-20", "Constantine"),
 ]
 
 
@@ -155,9 +156,19 @@ async def dismiss_setup(
 
 
 @router.get("/import/students/template")
-async def student_import_template(current_user: User = Depends(get_current_user)):
-    """A CSV that Excel opens directly (semicolons, UTF-8 with BOM for accents and Arabic)."""
+async def student_import_template(
+    format: str = Query("csv", pattern="^(csv|xlsx)$"),
+    current_user: User = Depends(get_current_user),
+):
+    """A CSV or Excel (.xlsx) template of the columns the student import understands."""
     _require_admin(current_user)
+    if format == "xlsx":
+        xlsx_bytes = build_student_import_template_xlsx(TEMPLATE_ROWS)
+        return Response(
+            content=xlsx_bytes,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition": "attachment; filename=modele_import_eleves.xlsx"},
+        )
     output = io.StringIO()
     writer = csv.writer(output, delimiter=";")
     writer.writerows(TEMPLATE_ROWS)

@@ -20,6 +20,8 @@ from app.modules.reports.routers import monthly
 from app.modules.canteen.routers import canteen
 from app.modules.transport.routers import transport
 from app.modules.campus.routers import campus
+from app.modules.documents.routers import documents
+from app.modules.vacations.routers import vacations
 
 api_router = APIRouter()
 
@@ -67,6 +69,11 @@ api_router.include_router(schedule.router)
 
 # Finance
 api_router.include_router(finance.router)
+
+# Official documents (1-click PDF + QR) & Teacher vacations
+api_router.include_router(documents.router)
+api_router.include_router(documents.public_router)
+api_router.include_router(vacations.router)
 
 # Optional modules (switched on per school)
 api_router.include_router(canteen.router)

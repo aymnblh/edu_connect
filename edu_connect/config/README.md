@@ -9,6 +9,7 @@ Required keys:
 - `APP_ENV`: use `production`
 - `API_BASE_URL`: stable HTTPS API domain
 - `WS_BASE_URL`: stable WSS API WebSocket domain
+- `WEB_APP_URL`: optional public HTTPS URL of the web app; enables the "Wasel Campus" drawer button that opens `<WEB_APP_URL>/campus` in the browser (hidden when empty)
 - `NTFY_BASE_URL`: optional stable HTTPS ntfy domain
 - `NTFY_WS_BASE_URL`: optional stable WSS ntfy WebSocket domain
 

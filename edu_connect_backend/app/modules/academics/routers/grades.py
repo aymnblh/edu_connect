@@ -3,6 +3,7 @@ import io
 from collections import defaultdict
 from datetime import datetime, timezone
 
+from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from fastapi.responses import StreamingResponse
@@ -328,11 +329,17 @@ async def student_grades(
 class GradeUpdate(BaseModel):
     score: float | None = Field(default=None, ge=0)
     max_score: float | None = Field(default=None, gt=0)
+    grade_type: Literal["controle", "devoir", "examen"] | None = None
     comment: str | None = Field(default=None, max_length=2000)
 
 
 def _grade_snapshot(grade: Grade) -> dict:
-    return {"score": grade.score, "max_score": grade.max_score, "comment": grade.comment}
+    return {
+        "score": grade.score,
+        "max_score": grade.max_score,
+        "grade_type": grade.grade_type,
+        "comment": grade.comment,
+    }
 
 
 async def _grade_for_change(class_id: str, grade_id: str, current_user: User, db: AsyncSession) -> tuple[Class, Grade]:

@@ -103,6 +103,7 @@ class Grade(Base):
     subject: Mapped[str | None] = mapped_column(String(255), nullable=True) # Fallback / Legacy
     score: Mapped[float] = mapped_column(nullable=False)
     max_score: Mapped[float] = mapped_column(default=20.0)
+    grade_type: Mapped[str | None] = mapped_column(String(20), nullable=True)
     comment: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_approved: Mapped[bool] = mapped_column(Boolean, default=False)
     created_by: Mapped[str | None] = mapped_column(String(128), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)

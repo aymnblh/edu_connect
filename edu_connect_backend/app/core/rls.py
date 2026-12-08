@@ -53,6 +53,13 @@ async def set_report_card_verify_code(db: AsyncSession, code: str) -> None:
     )
 
 
+async def set_official_document_verify_code(db: AsyncSession, code: str) -> None:
+    await db.execute(
+        text("SELECT set_config('app.official_document_verify_code', :code, true)"),
+        {"code": code.strip()},
+    )
+
+
 async def set_pending_link_token(db: AsyncSession, token: str) -> None:
     await db.execute(
         text("SELECT set_config('app.pending_link_token', :token, true)"),

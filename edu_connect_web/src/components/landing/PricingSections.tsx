@@ -1,36 +1,13 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   Building2,
   Bus,
-  Calculator,
-  CheckCircle2,
   ChevronDown,
-  FileText,
-  Gift,
   HeartHandshake,
   ShieldCheck,
   Sparkles,
   Wallet,
 } from 'lucide-react';
 import { useLocale } from '../../lib/i18n';
-import { SALES_EMAIL } from '../../lib/salesConfig';
-
-const FEATURE_KEYS = [
-  'pricing.f.grades',
-  'pricing.f.attendance',
-  'pricing.f.schedule',
-  'pricing.f.reportCards',
-  'pricing.f.messages',
-  'pricing.f.fees',
-  'pricing.f.health',
-  'pricing.f.monthly',
-  'pricing.f.canteen',
-  'pricing.f.transport',
-  'pricing.f.campus',
-  'pricing.f.apps',
-  'pricing.f.security',
-];
 
 const PILLARS = [
   {
@@ -79,65 +56,7 @@ const FAQ_ITEMS = [
   { key: 'faq5', qKey: 'pricing.faq.q5', aKey: 'pricing.faq.a5' },
 ] as const;
 
-const ANNUAL_PRICE_PER_STUDENT_DZD = 3_000;
-
-/** Flat all-inclusive annual pricing: 3,000 DZD / student / year. */
-function computePricingEstimate(studentCount: number) {
-  const annualTotal = studentCount * ANNUAL_PRICE_PER_STUDENT_DZD;
-  const trimesterTotal = Math.round(annualTotal / 3);
-  const perStudentMonth = Math.round(ANNUAL_PRICE_PER_STUDENT_DZD / 12);
-  const perStudentTrimester = Math.round(ANNUAL_PRICE_PER_STUDENT_DZD / 3);
-
-  return {
-    annualTotal,
-    trimesterTotal,
-    perStudentMonth,
-    perStudentTrimester,
-    tierKey: 'pricing.sim.tier.unified' as const,
-  };
-}
-
-/** Core all-inclusive plan card with free first trimester, features list and primary CTAs. */
-export function PricingPlanCard({ id }: { id?: string }) {
-  const { t } = useLocale();
-  return (
-    <section id={id} className="glass-card pricing-plan">
-      <div className="pricing-offer">
-        <Gift size={22} aria-hidden="true" />
-        <div>
-          <strong>{t('pricing.trial')}</strong>
-          <span>{t('pricing.trialCopy')}</span>
-        </div>
-      </div>
-      <h2>{t('pricing.included')}</h2>
-      <ul className="pricing-features">
-        {FEATURE_KEYS.map((key) => (
-          <li key={key}><CheckCircle2 size={16} aria-hidden="true" /> {t(key)}</li>
-        ))}
-      </ul>
-      <p className="pricing-price">{t('pricing.price')}</p>
-      <p className="report-card-muted">{t('pricing.referral')}</p>
-      <div className="pricing-actions">
-        <Link to="/register-school" className="btn btn-primary">{t('pricing.signUp')}</Link>
-        <Link to="/login" className="btn btn-secondary">{t('pricing.demo')}</Link>
-        <a
-          href="/brochure-wasel-edu.html"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="btn btn-secondary"
-        >
-          <FileText size={16} aria-hidden="true" />
-          {t('pricing.brochure')}
-        </a>
-        {SALES_EMAIL && (
-          <a className="btn btn-secondary" href={`mailto:${SALES_EMAIL}`}>{t('pricing.contact')}</a>
-        )}
-      </div>
-    </section>
-  );
-}
-
-/** Four role-based value pillars for school decision makers. */
+/** Role-based value pillars for school decision makers. */
 export function PricingPillarsGrid({ id }: { id?: string }) {
   const { t } = useLocale();
   return (
@@ -159,92 +78,6 @@ export function PricingPillarsGrid({ id }: { id?: string }) {
             </article>
           );
         })}
-      </div>
-    </section>
-  );
-}
-
-/** Interactive DZD annual budget estimator by student count. */
-export function PricingSimulatorCard({ id }: { id?: string }) {
-  const { locale, t } = useLocale();
-  const [studentCount, setStudentCount] = useState(200);
-
-  const estimate = useMemo(() => {
-    const { annualTotal, trimesterTotal, perStudentMonth, perStudentTrimester, tierKey } =
-      computePricingEstimate(studentCount);
-    const numberLocale = locale === 'ar' ? 'ar-DZ' : locale === 'en' ? 'en-US' : 'fr-FR';
-    const currencyLabel = locale === 'ar' ? 'دج' : locale === 'en' ? 'DZD' : 'DA';
-    return {
-      tierKey,
-      annualFormatted: `${new Intl.NumberFormat(numberLocale).format(annualTotal)} ${currencyLabel}`,
-      trimesterFormatted: `${new Intl.NumberFormat(numberLocale).format(trimesterTotal)} ${currencyLabel}`,
-      monthlyPerStudent: new Intl.NumberFormat(numberLocale).format(perStudentMonth),
-      trimesterPerStudent: new Intl.NumberFormat(numberLocale).format(perStudentTrimester),
-    };
-  }, [locale, studentCount]);
-
-  return (
-    <section id={id} className="pricing-section" aria-labelledby="pricing-sim-heading">
-      <div className="glass-card pricing-simulator">
-        <header className="pricing-sim-header">
-          <div className="pricing-sim-badge" aria-hidden="true">
-            <Calculator size={20} />
-          </div>
-          <div>
-            <h2 id="pricing-sim-heading">{t('pricing.sim.title')}</h2>
-            <p>{t('pricing.sim.subtitle')}</p>
-          </div>
-        </header>
-
-        <div className="pricing-sim-controls">
-          <div className="pricing-sim-label-row">
-            <label htmlFor="pricing-student-slider" className="form-label">
-              {t('pricing.sim.studentsLabel')}
-            </label>
-            <strong className="pricing-sim-count">
-              {t('pricing.sim.studentsUnit', { count: studentCount })}
-            </strong>
-          </div>
-          <input
-            id="pricing-student-slider"
-            type="range"
-            className="pricing-sim-slider"
-            min={50}
-            max={1000}
-            step={10}
-            value={studentCount}
-            onChange={(event) => setStudentCount(Number(event.target.value))}
-          />
-          <div className="pricing-sim-scale" aria-hidden="true">
-            <span>50</span>
-            <span>250</span>
-            <span>500</span>
-            <span>750</span>
-            <span>1 000</span>
-          </div>
-        </div>
-
-        <div className="pricing-sim-Result">
-          <div className="pricing-sim-tier">
-            <span>{t('pricing.sim.tierLabel')}</span>
-            <strong>{t(estimate.tierKey)}</strong>
-          </div>
-          <div className="pricing-sim-amount">
-            <span>{t('pricing.sim.annualEstimate')}</span>
-            <strong>{estimate.annualFormatted}</strong>
-            <small>
-              {t('pricing.sim.perStudentMonth', {
-                monthly: estimate.monthlyPerStudent,
-                trimester: estimate.trimesterPerStudent,
-              })}
-            </small>
-            <small>
-              {t('pricing.sim.trimesterEstimate', { amount: estimate.trimesterFormatted })}
-            </small>
-          </div>
-        </div>
-
-        <p className="pricing-sim-disclaimer">{t('pricing.sim.disclaimer')}</p>
       </div>
     </section>
   );

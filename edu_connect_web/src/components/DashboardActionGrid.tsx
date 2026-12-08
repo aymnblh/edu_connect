@@ -8,7 +8,7 @@ export interface DashboardAction {
   detail: string;
   icon: LucideIcon;
   onClick: () => void;
-  tone?: 'primary' | 'warning' | 'danger' | 'success';
+  tone?: 'primary' | 'warning' | 'danger' | 'success' | 'indigo';
 }
 
 interface DashboardActionGridProps {

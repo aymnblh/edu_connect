@@ -124,6 +124,7 @@ def grade_response(grade: Grade, coefficient: float) -> dict[str, object]:
         "subject": grade.subject or "",
         "score": grade.score,
         "max_score": grade.max_score,
+        "grade_type": grade.grade_type,
         "comment": grade.comment,
         "coefficient": _positive_coefficient(coefficient),
         "normalized_score": round(grade_score_on_twenty(grade), 4),

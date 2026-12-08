@@ -193,7 +193,7 @@ def test_import_template_opens_in_excel():
 
     content = run(body())
     assert content.startswith(b"\xef\xbb\xbf")
-    assert content.decode("utf-8-sig").splitlines()[0] == "prenom;nom;classe"
+    assert content.decode("utf-8-sig").splitlines()[0] == "prenom;nom;classe;date_naissance;lieu_naissance"
 
 
 def test_import_places_students_in_their_class():

@@ -8,6 +8,7 @@ import {
   CalendarCheck,
   CalendarClock,
   ClipboardList,
+  FileBadge2,
   FileText,
   FolderOpen,
   HeartHandshake,
@@ -16,7 +17,9 @@ import {
   Megaphone,
   MessageSquare,
   NotebookText,
+  Plus,
   RefreshCw,
+  Users,
   Utensils,
   Wallet,
   X,
@@ -25,10 +28,12 @@ import {
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import AnnouncementsPanel from '../components/AnnouncementsPanel';
 import DashboardActionGrid from '../components/DashboardActionGrid';
+import HeaderDropdownMenu from '../components/HeaderDropdownMenu';
 import ParentReportCardsPanel from '../components/ParentReportCardsPanel';
 import { ParentMeetingsPanel } from '../components/MeetingsPanel';
 import HealthRecordForm from '../components/HealthRecordForm';
 import ParentFeesPanel from '../components/ParentFeesPanel';
+import ParentDocumentsPanel from '../components/ParentDocumentsPanel';
 import { ParentCanteenPanel, ParentTransportPanel } from '../components/ParentServicesPanel';
 import DirectMessagingPanel from '../components/DirectMessagingPanel';
 import WeeklyTimetableGrid from '../components/schedule/WeeklyTimetableGrid';
@@ -111,7 +116,7 @@ interface ChildContext {
   className: string;
 }
 
-type ParentTab = 'overview' | 'grades' | 'homework' | 'exams' | 'schedule' | 'attendance' | 'reports' | 'meetings' | 'health' | 'fees' | 'canteen' | 'transport' | 'announcements' | 'message';
+type ParentTab = 'overview' | 'grades' | 'homework' | 'exams' | 'schedule' | 'attendance' | 'reports' | 'documents' | 'meetings' | 'health' | 'fees' | 'canteen' | 'transport' | 'announcements' | 'message';
 type ParentSection = 'overview' | 'schoolwork' | 'attendance' | 'finance' | 'services' | 'communication';
 type SchoolworkFilter = 'upcoming' | 'past' | 'all';
 
@@ -120,7 +125,7 @@ const parentTabsBySection: Record<ParentSection, ParentTab[]> = {
   overview: ['overview'],
   schoolwork: ['grades', 'homework', 'exams'],
   attendance: ['attendance', 'schedule', 'health'],
-  finance: ['reports', 'fees'],
+  finance: ['reports', 'documents', 'fees'],
   services: ['canteen', 'transport'],
   communication: ['message', 'announcements', 'meetings'],
 };
@@ -351,6 +356,7 @@ export default function ParentDashboard() {
     schedule: t('parent.tabSchedule'),
     attendance: t('parent.tabAttendance'),
     reports: t('reportCards.tab'),
+    documents: t('docs.tab.parent'),
     meetings: t('meetings.tab'),
     health: t('health.tab'),
     fees: t('fees.tab'),
@@ -367,6 +373,7 @@ export default function ParentDashboard() {
     schedule: Calendar,
     attendance: CalendarCheck,
     reports: FileText,
+    documents: FileBadge2,
     meetings: CalendarClock,
     health: HeartPulse,
     fees: Wallet,
@@ -429,12 +436,83 @@ export default function ParentDashboard() {
 
   return (
     <div className="container dashboard-page parent-page animate-fade-in">
-      <header className="dashboard-header">
-        <div className="badge dashboard-eyebrow">
-          <HeartHandshake size={14} /> {t('parent.eyebrow')}
+      <header className="compact-workspace-header no-print">
+        <div className="compact-header-identity">
+          <span className="compact-header-icon" aria-hidden="true">
+            <HeartHandshake size={18} />
+          </span>
+          <div className="compact-header-titles">
+            <h1>{t('parent.title')}</h1>
+            {activeChild && (
+              <span className="compact-header-sub">
+                {activeChild.student.full_name} · {activeChild.className}
+                {average !== null ? ` · ${average.toFixed(1)}/20` : ''}
+              </span>
+            )}
+          </div>
         </div>
-        <h1>{t('parent.title')}</h1>
-        <p>{t('parent.subtitle')}</p>
+
+        {activeChild && (
+          <div className="compact-header-dropdowns">
+            {childContexts.length > 1 && (
+              <HeaderDropdownMenu
+                label={activeChild.student.full_name}
+                icon={Users}
+                active
+                items={childContexts.map((child) => ({
+                  id: child.student.id,
+                  label: child.student.full_name,
+                  description: child.className,
+                  active: child.student.id === activeChild.student.id,
+                  onSelect: () => selectChild(child),
+                }))}
+              />
+            )}
+            <HeaderDropdownMenu
+              label={t('header.quick.label')}
+              icon={Plus}
+              variant="primary"
+              align="end"
+              items={[
+                {
+                  id: 'pqa-docs',
+                  label: t('docs.parent.requestTitle'),
+                  icon: FileBadge2,
+                  active: activeSubTab === 'documents',
+                  onSelect: () => setActiveSubTab('documents'),
+                },
+                {
+                  id: 'pqa-reports',
+                  label: t('reportCards.tab'),
+                  icon: FileText,
+                  active: activeSubTab === 'reports',
+                  onSelect: () => setActiveSubTab('reports'),
+                },
+                {
+                  id: 'pqa-fees',
+                  label: t('fees.tab'),
+                  icon: Wallet,
+                  active: activeSubTab === 'fees',
+                  onSelect: () => setActiveSubTab('fees'),
+                },
+                {
+                  id: 'pqa-schedule',
+                  label: t('parent.tabSchedule'),
+                  icon: Calendar,
+                  active: activeSubTab === 'schedule',
+                  onSelect: () => setActiveSubTab('schedule'),
+                },
+                {
+                  id: 'pqa-message',
+                  label: t('parent.tabMessage'),
+                  icon: MessageSquare,
+                  active: activeSubTab === 'message',
+                  onSelect: () => setActiveSubTab('message'),
+                },
+              ]}
+            />
+          </div>
+        )}
       </header>
 
       {loadError && (
@@ -467,38 +545,6 @@ export default function ParentDashboard() {
 
       {!isLoading && activeChild && (
         <>
-          <div className="child-selector">
-            {childContexts.map((child) => {
-              const childAverage = child.student.id === activeChild.student.id ? average : null;
-              return (
-                <button
-                  type="button"
-                  key={child.student.id}
-                  onClick={() => selectChild(child)}
-                  className={`child-card child-card--row child-card-button ${activeChild.student.id === child.student.id ? 'child-card--active' : ''}`}
-                  aria-label={t('parent.selectChildAria', {
-                    name: child.student.full_name,
-                    className: child.className,
-                    average: childAverage?.toFixed(1) ?? '-',
-                  })}
-                  aria-pressed={activeChild.student.id === child.student.id}
-                >
-                  <div className="child-avatar">{child.student.full_name.charAt(0)}</div>
-                  <div>
-                    <div className="child-name">{child.student.full_name}</div>
-                    <div className="child-class">{child.className}</div>
-                  </div>
-                  <div className="child-average">
-                    <span className="child-average-label">{t('parent.average')}</span>
-                    <h4 className="child-average-value">
-                      {childAverage === null ? '-' : `${childAverage.toFixed(1)}/20`}
-                    </h4>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
           <div className="glass-card dashboard-card-pad">
             <div className="parent-primary-nav" role="tablist" aria-label={t('parent.tabsAria')}>
               {parentSectionOrder
@@ -544,7 +590,7 @@ export default function ParentDashboard() {
               </div>
             )}
 
-            {!activeChild.classId && !['message', 'announcements', 'reports', 'meetings', 'health', 'fees', 'canteen', 'transport'].includes(activeSubTab) && (
+            {!activeChild.classId && !['message', 'announcements', 'reports', 'documents', 'meetings', 'health', 'fees', 'canteen', 'transport'].includes(activeSubTab) && (
               <p className="empty-list-copy">{t('parent.unassignedChildClass')}</p>
             )}
 
@@ -561,6 +607,7 @@ export default function ParentDashboard() {
                       detail: t('parent.overview.gradesDetail'),
                       icon: NotebookText,
                       onClick: () => setActiveSubTab('grades'),
+                      tone: 'indigo',
                     },
                     {
                       id: 'homework',
@@ -593,6 +640,7 @@ export default function ParentDashboard() {
                         : t('parent.overview.noUpcomingExams'),
                       icon: Calendar,
                       onClick: () => setActiveSubTab('exams'),
+                      tone: 'primary',
                     },
                   ]}
                 />
@@ -668,7 +716,14 @@ export default function ParentDashboard() {
                           <XAxis dataKey="subject" stroke="var(--text-muted)" fontSize={11} tickLine={false} axisLine={false} />
                           <YAxis domain={[0, 20]} stroke="var(--text-muted)" fontSize={11} tickLine={false} axisLine={false} />
                           <Tooltip contentStyle={{ background: 'var(--surface-color)', borderColor: 'var(--surface-border)', color: 'var(--text-primary)' }} />
-                          <Line type="monotone" dataKey="score" stroke="var(--primary)" strokeWidth={3} dot={{ r: 5, fill: 'var(--surface-color)', strokeWidth: 2 }} activeDot={{ r: 7 }} />
+                          <Line
+                            type="monotone"
+                            dataKey="score"
+                            stroke="var(--primary)"
+                            strokeWidth={3}
+                            dot={{ r: 5, fill: '#ffffff', stroke: '#0d9488', strokeWidth: 2.5 }}
+                            activeDot={{ r: 7, fill: '#f97316', stroke: '#ffffff', strokeWidth: 2 }}
+                          />
                         </LineChart>
                       </ResponsiveContainer>
                     )}
@@ -1014,6 +1069,7 @@ export default function ParentDashboard() {
 
             {activeSubTab === 'message' && <DirectMessagingPanel scopeKey="parent" />}
             {activeSubTab === 'reports' && <ParentReportCardsPanel studentId={activeChild.student.id} />}
+            {activeSubTab === 'documents' && <ParentDocumentsPanel key={`docs-${activeChild.student.id}`} studentId={activeChild.student.id} />}
             {activeSubTab === 'meetings' && <ParentMeetingsPanel studentId={activeChild.student.id} />}
             {activeSubTab === 'health' && (
               <div className="animate-fade-in" role="tabpanel">

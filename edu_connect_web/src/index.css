@@ -8,6 +8,7 @@
 @import './styles/pricing.css';
 @import './styles/landing.css';
 @import './styles/campus.css';
+@import './styles/administration.css';
 
 @font-face {
   font-family: 'Inter';

@@ -25,7 +25,7 @@ const NurseDashboard = lazy(() => import('./pages/NurseDashboard'));
 const CanteenDashboard = lazy(() => import('./pages/CanteenDashboard'));
 const DriverDashboard = lazy(() => import('./pages/DriverDashboard'));
 const VerifyReportCard = lazy(() => import('./pages/VerifyReportCard'));
-const Pricing = lazy(() => import('./pages/Pricing'));
+const VerifyOfficialDocument = lazy(() => import('./pages/VerifyOfficialDocument'));
 const CampusHub = lazy(() => import('./pages/CampusHub'));
 
 function PageLoader() {
@@ -71,8 +71,9 @@ function App() {
               <Route path="/register-school" element={<PageTransition><RegisterSchool /></PageTransition>} />
               <Route path="/activate" element={<PageTransition><ActivateAccount /></PageTransition>} />
               <Route path="/policies" element={<PageTransition><LegalPolicies /></PageTransition>} />
-              <Route path="/pricing" element={<PageTransition><Pricing /></PageTransition>} />
+              <Route path="/pricing" element={<Navigate to="/accueil" replace />} />
               <Route path="/verify/:code" element={<PageTransition><VerifyReportCard /></PageTransition>} />
+              <Route path="/verify-document/:code" element={<PageTransition><VerifyOfficialDocument /></PageTransition>} />
               <Route path="/workspace/select" element={<PageTransition><WorkspaceSelect /></PageTransition>} />
               
               {/* Authenticated Workspace Scopes wrapped with Sidebar Layout */}
@@ -84,6 +85,8 @@ function App() {
                 <Route path="/director" element={<PageTransition><WorkspaceRoute role={['principal', 'secretary']}><DirectorDashboard /></WorkspaceRoute></PageTransition>} />
                 <Route path="/director/monthly-report" element={<PageTransition><WorkspaceRoute role={['principal', 'secretary']}><DirectorDashboard /></WorkspaceRoute></PageTransition>} />
                 <Route path="/director/fees" element={<PageTransition><WorkspaceRoute role={['principal', 'secretary']}><DirectorDashboard /></WorkspaceRoute></PageTransition>} />
+                <Route path="/director/documents" element={<PageTransition><WorkspaceRoute role={['principal', 'secretary']}><DirectorDashboard /></WorkspaceRoute></PageTransition>} />
+                <Route path="/director/vacations" element={<PageTransition><WorkspaceRoute role={['principal', 'secretary']}><DirectorDashboard /></WorkspaceRoute></PageTransition>} />
                 <Route path="/director/students" element={<PageTransition><WorkspaceRoute role={['principal', 'secretary']}><DirectorDashboard /></WorkspaceRoute></PageTransition>} />
                 <Route path="/director/classes" element={<PageTransition><WorkspaceRoute role={['principal', 'secretary']}><DirectorDashboard /></WorkspaceRoute></PageTransition>} />
                 <Route path="/director/schedule" element={<PageTransition><WorkspaceRoute role={['principal', 'secretary']}><DirectorDashboard /></WorkspaceRoute></PageTransition>} />

@@ -1,8 +1,9 @@
-import { useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   ClipboardCopy,
+  FileSpreadsheet,
   FileText,
   FileUp,
   FolderOpen,
@@ -10,6 +11,8 @@ import {
   Link2Off,
   Loader2,
   LogOut,
+  Pencil,
+  Plus,
   Printer,
   QrCode,
   Search,
@@ -21,6 +24,7 @@ import { downloadStudentTemplate } from '../../lib/downloads';
 import { formatDate, formatDateTime, getApiErrorMessage } from '../../lib/formatters';
 import { useLocale } from '../../lib/i18n';
 import { useConfirm } from '../confirmContextValue';
+import { Modal } from '../DirectorRecordsPanels';
 import type {
   AddToastFn,
   CopyTextFn,
@@ -28,6 +32,7 @@ import type {
   LinkedParent,
   ParentLinkAudit,
   ParentLinkToken,
+  SchoolClass,
   SignOutUserFn,
   StaffMember,
   Student,
@@ -65,6 +70,20 @@ export default function DirectorStudentsTab({
   const [linkLabel, setLinkLabel] = useState('parent');
   const [qrModal, setQrModal] = useState<{ student: Student; token: ParentLinkToken } | null>(null);
   const [parentResetCode, setParentResetCode] = useState<{ name: string; code: string } | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+  const [studentForm, setStudentForm] = useState({
+    full_name: '',
+    date_of_birth: '',
+    place_of_birth: '',
+    class_id: '',
+  });
+
+  const classesQuery = useQuery<SchoolClass[]>({
+    queryKey: ['director-classes'],
+    enabled: createOpen,
+    queryFn: async () => (await api.get('/classes/')).data,
+  });
 
   const resolvedSelectedStudentId = selectedStudentId ?? students[0]?.id ?? null;
   const selectedStudent = students.find((student) => student.id === resolvedSelectedStudentId) ?? null;
@@ -113,6 +132,45 @@ export default function DirectorStudentsTab({
         addToast(t('director.toast.importedUnknownClasses', { classes: result.unknown_classes.join(', ') }), 'error');
       }
       if (fileInputRef.current) fileInputRef.current.value = '';
+    },
+    onError: (error) => addToast(getApiErrorMessage(error), 'error'),
+  });
+
+  const createStudentMutation = useMutation({
+    mutationFn: async () => {
+      const res = await api.post<Student>('/admin/students', {
+        full_name: studentForm.full_name.trim(),
+        date_of_birth: studentForm.date_of_birth || null,
+        place_of_birth: studentForm.place_of_birth.trim() || null,
+        class_id: studentForm.class_id || null,
+      });
+      return res.data;
+    },
+    onSuccess: (created) => {
+      queryClient.invalidateQueries({ queryKey: ['director-students'] });
+      queryClient.invalidateQueries({ queryKey: ['director-classes'] });
+      queryClient.invalidateQueries({ queryKey: ['director-analytics'] });
+      setCreateOpen(false);
+      setSelectedStudentId(created.id);
+      setStudentForm({ full_name: '', date_of_birth: '', place_of_birth: '', class_id: '' });
+      addToast(t('director.toast.studentCreated', { name: created.full_name }), 'success');
+    },
+    onError: (error) => addToast(getApiErrorMessage(error), 'error'),
+  });
+
+  const updateStudentMutation = useMutation({
+    mutationFn: async (studentId: string) => {
+      const res = await api.patch<Student>(`/admin/students/${studentId}`, {
+        full_name: studentForm.full_name.trim(),
+        date_of_birth: studentForm.date_of_birth || null,
+        place_of_birth: studentForm.place_of_birth.trim() || null,
+      });
+      return res.data;
+    },
+    onSuccess: (updated) => {
+      queryClient.invalidateQueries({ queryKey: ['director-students'] });
+      setEditingStudent(null);
+      addToast(t('director.toast.studentUpdated', { name: updated.full_name }), 'success');
     },
     onError: (error) => addToast(getApiErrorMessage(error), 'error'),
   });
@@ -253,13 +311,32 @@ export default function DirectorStudentsTab({
                 ref={fileInputRef}
                 type="file"
                 className="sr-only"
-                accept=".csv,text/csv"
+                accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 onChange={handleStudentImport}
               />
               <button
                 type="button"
+                className="btn btn-primary btn-compact"
+                onClick={() => {
+                  setStudentForm({ full_name: '', date_of_birth: '', place_of_birth: '', class_id: '' });
+                  setCreateOpen(true);
+                }}
+              >
+                <Plus size={15} />
+                {t('director.students.addStudent')}
+              </button>
+              <button
+                type="button"
                 className="btn btn-secondary btn-compact"
-                onClick={() => void downloadStudentTemplate().catch(() => addToast(t('common.errorGeneric'), 'error'))}
+                onClick={() => void downloadStudentTemplate('xlsx').catch(() => addToast(t('common.errorGeneric'), 'error'))}
+              >
+                <FileSpreadsheet size={15} />
+                {t('director.students.templateXlsx')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-compact"
+                onClick={() => void downloadStudentTemplate('csv').catch(() => addToast(t('common.errorGeneric'), 'error'))}
               >
                 <FileText size={15} />
                 {t('setup.template')}
@@ -424,10 +501,35 @@ export default function DirectorStudentsTab({
               <div>
                 <strong>{selectedStudent.full_name}</strong>
                 <span>{selectedStudent.student_id || t('director.parentLink.undefinedId')}</span>
+                {(selectedStudent.date_of_birth || selectedStudent.place_of_birth) && (
+                  <span>
+                    {[selectedStudent.date_of_birth ? formatDate(selectedStudent.date_of_birth, locale) : '', selectedStudent.place_of_birth]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                )}
               </div>
             </div>
           ) : (
             <div className="empty-state">{t('director.parentLink.selectStudent')}</div>
+          )}
+
+          {selectedStudent && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-full"
+              onClick={() => {
+                setStudentForm({
+                  full_name: selectedStudent.full_name,
+                  date_of_birth: selectedStudent.date_of_birth || '',
+                  place_of_birth: selectedStudent.place_of_birth || '',
+                  class_id: '',
+                });
+                setEditingStudent(selectedStudent);
+              }}
+            >
+              <Pencil size={16} /> {t('director.students.editStudent')}
+            </button>
           )}
 
           <button
@@ -587,6 +689,95 @@ export default function DirectorStudentsTab({
             </div>
           </section>
         </div>
+      )}
+      {(createOpen || editingStudent) && (
+        <Modal
+          title={editingStudent ? t('director.students.editStudent') : t('director.students.addStudent')}
+          onClose={() => {
+            setCreateOpen(false);
+            setEditingStudent(null);
+          }}
+        >
+          <form
+            className="stacked-form"
+            onSubmit={(event: FormEvent) => {
+              event.preventDefault();
+              if (editingStudent) {
+                updateStudentMutation.mutate(editingStudent.id);
+              } else {
+                createStudentMutation.mutate();
+              }
+            }}
+          >
+            <div className="form-group">
+              <label className="form-label" htmlFor="student-full-name">{t('director.students.fullName')}</label>
+              <input
+                id="student-full-name"
+                className="form-input"
+                value={studentForm.full_name}
+                onChange={(e) => setStudentForm((cur) => ({ ...cur, full_name: e.target.value }))}
+                required
+              />
+            </div>
+            <div className="admin-form-grid">
+              <div className="form-group">
+                <label className="form-label" htmlFor="student-dob">{t('director.students.dateOfBirth')}</label>
+                <input
+                  id="student-dob"
+                  type="date"
+                  className="form-input"
+                  value={studentForm.date_of_birth}
+                  onChange={(e) => setStudentForm((cur) => ({ ...cur, date_of_birth: e.target.value }))}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="student-pob">{t('director.students.placeOfBirth')}</label>
+                <input
+                  id="student-pob"
+                  className="form-input"
+                  value={studentForm.place_of_birth}
+                  onChange={(e) => setStudentForm((cur) => ({ ...cur, place_of_birth: e.target.value }))}
+                />
+              </div>
+            </div>
+            {!editingStudent && (
+              <div className="form-group">
+                <label className="form-label" htmlFor="student-class-opt">{t('director.students.classOptional')}</label>
+                <select
+                  id="student-class-opt"
+                  className="form-input"
+                  value={studentForm.class_id}
+                  onChange={(e) => setStudentForm((cur) => ({ ...cur, class_id: e.target.value }))}
+                >
+                  <option value="">{t('director.students.noClass')}</option>
+                  {(classesQuery.data ?? []).map((cls) => (
+                    <option key={cls.id} value={cls.id}>{cls.name}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <div className="table-actions">
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={createStudentMutation.isPending || updateStudentMutation.isPending}
+              >
+                {(createStudentMutation.isPending || updateStudentMutation.isPending) && <Loader2 size={14} className="spin-icon" />}
+                {t('common.save')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => {
+                  setCreateOpen(false);
+                  setEditingStudent(null);
+                }}
+              >
+                {t('common.cancel')}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
     </>
   );

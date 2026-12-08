@@ -33,7 +33,15 @@ const date = (iso?: string | null, intlLocale = 'fr-DZ') => (iso ? new Date(iso)
 /* ── Student file ─────────────────────────────────────────────────────── */
 
 interface StudentFile {
-  student: { id: string; full_name: string; student_number?: string | null; archived_at?: string | null; created_at: string };
+  student: {
+    id: string;
+    full_name: string;
+    student_number?: string | null;
+    date_of_birth?: string | null;
+    place_of_birth?: string | null;
+    archived_at?: string | null;
+    created_at: string;
+  };
   classes: Array<{ id: string; name: string }>;
   class_history?: Array<{ id: string; name: string; academic_year?: string | null; archived_at?: string | null }>;
   parents: Array<{ id: string; full_name: string; email: string; phone?: string | null }>;
@@ -88,6 +96,16 @@ export function StudentFileModal({ studentId, onClose }: { studentId: string; on
           <section>
             <h3><UserRound size={16} /> {t('records.identity')}</h3>
             <p>{t('records.studentNumber')}: <strong>{file.student.student_number ?? '—'}</strong>
+              {(file.student.date_of_birth || file.student.place_of_birth) && (
+                <>
+                  {' · '}{t('director.students.dateOfBirth')}:{' '}
+                  <strong>
+                    {[file.student.date_of_birth ? date(file.student.date_of_birth, intl) : '', file.student.place_of_birth]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </strong>
+                </>
+              )}
               {' · '}{t('records.classes')}:{' '}
               <strong>
                 {classHistory

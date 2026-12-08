@@ -258,6 +258,33 @@ def _class_name_from_csv_row(row: dict[str | None, str | None]) -> str:
     )
 
 
+def _birth_date_from_csv_row(row: dict[str | None, str | None]) -> str:
+    normalized = _normalized_csv_row(row)
+    return (
+        normalized.get("date_naissance")
+        or normalized.get("date_de_naissance")
+        or normalized.get("date_of_birth")
+        or normalized.get("naissance")
+        or normalized.get("dob")
+        or normalized.get("تاريخ_الازدياد")
+        or normalized.get("تاريخ_الميلاد")
+        or ""
+    )
+
+
+def _birth_place_from_csv_row(row: dict[str | None, str | None]) -> str:
+    normalized = _normalized_csv_row(row)
+    return (
+        normalized.get("lieu_naissance")
+        or normalized.get("lieu_de_naissance")
+        or normalized.get("place_of_birth")
+        or normalized.get("lieu")
+        or normalized.get("مكان_الازدياد")
+        or normalized.get("مكان_الميلاد")
+        or ""
+    )
+
+
 def _email_from_csv_row(row: dict[str | None, str | None]) -> str:
     normalized = _normalized_csv_row(row)
     return (

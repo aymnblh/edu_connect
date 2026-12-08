@@ -31,5 +31,11 @@ from app.modules.campus.models import (
     CampusOffer,
     CampusOfferRequest,
 )
+from app.modules.documents.models import OfficialDocument
+from app.modules.vacations.models import (
+    TeacherSessionLog,
+    TeacherVacationProfile,
+    VacationMonthlyClosure,
+)
 
 # This file ensures that Alembic can discover all models when it imports Base from here.

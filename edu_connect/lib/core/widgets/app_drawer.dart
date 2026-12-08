@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../constants/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../../features/auth/data/models/user_model.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
@@ -127,6 +129,13 @@ class AppDrawer extends ConsumerWidget {
                       onTap: () =>
                           _go(context, '/announcements', replace: false),
                     ),
+                  if (user.isParent || user.isTeacher || user.isAdmin)
+                    if (AppConstants.campusUri != null)
+                      _DrawerItem(
+                        icon: Icons.volunteer_activism_outlined,
+                        label: text.campus,
+                        onTap: () => _openCampus(context, text),
+                      ),
                   if (user.isAdmin && !user.isSystemAdmin)
                     _DrawerDivider(text.management),
                   if (user.isAdmin && !user.isSystemAdmin) ...[
@@ -179,6 +188,22 @@ class AppDrawer extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _openCampus(BuildContext context, _DrawerText text) async {
+    final uri = AppConstants.campusUri;
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.pop(context);
+    if (uri == null) return;
+    var opened = false;
+    try {
+      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      opened = false;
+    }
+    if (!opened) {
+      messenger.showSnackBar(SnackBar(content: Text(text.campusOpenError)));
+    }
   }
 
   void _go(BuildContext context, String route, {bool replace = true}) {
@@ -490,6 +515,13 @@ class _DrawerText {
   String get canteen => pick('المطعم المدرسي', 'Cantine', 'Canteen');
   String get transport => pick('النقل المدرسي', 'Transport', 'Transport');
   String get meetings => pick('المواعيد', 'Rendez-vous', 'Meetings');
+  String get campus =>
+      pick('واصل كامبوس', 'Wasel Campus (site web)', 'Wasel Campus (web)');
+  String get campusOpenError => pick(
+        'تعذر فتح الموقع. حاول مرة أخرى.',
+        "Impossible d'ouvrir le site Wasel Campus.",
+        'Could not open the Wasel Campus website.',
+      );
   String get reportCards => pick('كشوف النقاط', 'Bulletins', 'Report cards');
   String get announcements =>
       pick('الإعلانات والتقويم', 'Annonces et calendrier', 'Announcements');

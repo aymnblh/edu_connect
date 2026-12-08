@@ -1,12 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Loader2, NotebookText, Pencil, Trash2 } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { FileSpreadsheet, Loader2, NotebookText, Pencil, Trash2 } from 'lucide-react';
 import { api } from '../../lib/api';
+import { downloadReportCardExcel } from '../../lib/downloads';
 import { formatShortDate, getApiErrorMessage } from '../../lib/formatters';
 import { useLocale } from '../../lib/i18n';
 import { useConfirm } from '../confirmContextValue';
 import { TeacherClassSelector, TeacherSaveFeedback } from './TeacherShared';
-import { gradeOnTwenty, type AddTeacherToastFn, type ClassCourse, type Grade, type SchoolClass, type Student } from './types';
+import { gradeOnTwenty, type AddTeacherToastFn, type ClassCourse, type Grade, type SchoolClass, type SemesterSummary, type Student } from './types';
 
 interface TeacherGradesTabProps {
   classes: SchoolClass[];
@@ -38,11 +39,21 @@ export default function TeacherGradesTab({
     studentId: '',
     courseId: '',
     subject: '',
+    gradeType: 'controle' as 'controle' | 'devoir' | 'examen',
     score: '',
     maxScore: '20',
     comment: '',
   });
   const [editingGrade, setEditingGrade] = useState<{ id: string; score: string; comment: string } | null>(null);
+  const [exportSemesterId, setExportSemesterId] = useState('');
+  const [isExporting, setIsExporting] = useState(false);
+
+  const semestersQuery = useQuery<SemesterSummary[]>({
+    queryKey: ['teacher-semesters'],
+    queryFn: async () => (await api.get('/admin/semesters')).data,
+  });
+  const semesters = semestersQuery.data ?? [];
+  const selectedSemesterId = exportSemesterId || semesters.find((s) => s.is_active)?.id || semesters[0]?.id || '';
 
   const selectedCourse = classCourses.find((course) => course.course_id === gradeForm.courseId);
 
@@ -101,6 +112,7 @@ export default function TeacherGradesTab({
         student_name: student.full_name,
         course_id: selectedCourse?.course_id,
         subject,
+        grade_type: gradeForm.gradeType,
         score,
         max_score: maxScore,
         comment: gradeForm.comment.trim() || null,
@@ -143,6 +155,22 @@ export default function TeacherGradesTab({
     addGradeMutation.mutate();
   };
 
+  const handleExportExcel = async () => {
+    if (!selectedSemesterId) return;
+    setIsExporting(true);
+    try {
+      await downloadReportCardExcel({
+        classId: selectedClass.id,
+        semesterId: selectedSemesterId,
+        lang: locale,
+      });
+    } catch (error) {
+      addToast(getApiErrorMessage(error, t('reportCards.exportError')), 'error');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   return (
     <div className="animate-fade-in dashboard-split dashboard-split--teacher-grades" role="tabpanel">
       <TeacherClassSelector classes={classes} selectedClass={selectedClass} onSelect={onSelectClass} />
@@ -153,9 +181,34 @@ export default function TeacherGradesTab({
             <h3 className="dashboard-section-title dashboard-section-title--plain">{t('teacher.gradesTitle')}</h3>
             <p className="dashboard-section-copy">{t('teacher.gradesCopy', { className: selectedClass.name })}</p>
           </div>
-          <span className={`badge ${pendingGradesCount > 0 ? 'badge-warning' : 'badge-success'}`}>
-            {t('teacher.gradePendingCount', { count: pendingGradesCount })}
-          </span>
+          <div className="table-actions">
+            {semesters.length > 0 && (
+              <>
+                <select
+                  className="form-input"
+                  aria-label={t('reportCards.term')}
+                  value={selectedSemesterId}
+                  onChange={(event) => setExportSemesterId(event.target.value)}
+                >
+                  {semesters.map((sem) => (
+                    <option key={sem.id} value={sem.id}>{sem.name}</option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-compact"
+                  disabled={isExporting || !selectedSemesterId}
+                  onClick={() => void handleExportExcel()}
+                >
+                  {isExporting ? <Loader2 size={14} className="spin-icon" /> : <FileSpreadsheet size={14} />}
+                  {t('teacher.exportGradesExcel')}
+                </button>
+              </>
+            )}
+            <span className={`badge ${pendingGradesCount > 0 ? 'badge-warning' : 'badge-success'}`}>
+              {t('teacher.gradePendingCount', { count: pendingGradesCount })}
+            </span>
+          </div>
         </div>
 
         <div className="teacher-grade-entry-grid">
@@ -218,6 +271,25 @@ export default function TeacherGradesTab({
                 readOnly={Boolean(selectedCourse)}
                 required
               />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="grade-type">{t('teacher.gradeType')}</label>
+              <select
+                id="grade-type"
+                className="form-input"
+                value={gradeForm.gradeType}
+                onChange={(event) =>
+                  setGradeForm((current) => ({
+                    ...current,
+                    gradeType: event.target.value as 'controle' | 'devoir' | 'examen',
+                  }))
+                }
+              >
+                <option value="controle">{t('teacher.gradeType.controle')}</option>
+                <option value="devoir">{t('teacher.gradeType.devoir')}</option>
+                <option value="examen">{t('teacher.gradeType.examen')}</option>
+              </select>
             </div>
 
             <div className="teacher-grade-score-row">
@@ -303,6 +375,7 @@ export default function TeacherGradesTab({
                       <span className="grade-subject">{grade.subject}</span>
                       <div className="grade-date">
                         {grade.student_name} - {formatShortDate(grade.date, locale)}
+                        {grade.grade_type && ` · ${t(`teacher.gradeType.${grade.grade_type}`)}`}
                       </div>
                       {editingGrade?.id === grade.id ? (
                         <form

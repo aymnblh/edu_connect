@@ -24,10 +24,13 @@ from app.models import (
     StudentParent,
     User,
 )
+from app.modules.schools.excel_import import parse_flexible_date, read_xlsx_rows
 from app.schemas import (
     ParentLinkAuditOut,
     StudentAdminOut,
+    StudentCreate,
     StudentRegeneratePin,
+    StudentUpdate,
     TokenGenerationRequest,
 )
 from app.utils.notifications import create_notification
@@ -37,6 +40,8 @@ from .admin_shared import (
     ArchiveStudentRequest,
     STUDENT_IMPORT_MAX_ROWS,
     StudentParentOut,
+    _birth_date_from_csv_row,
+    _birth_place_from_csv_row,
     _class_name_from_csv_row,
     _student_name_from_csv_row,
 )
@@ -66,6 +71,124 @@ async def list_students(
         stmt.order_by(Student.full_name).limit(safe_limit).offset(safe_offset)
     )
     return result.scalars().all()
+
+
+@router.post("/students", response_model=StudentAdminOut, status_code=201)
+async def create_admin_student(
+    payload: StudentCreate,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Admin: create a single student with optional birth info and class enrollment."""
+    if current_user.role.value not in ["principal", "secretary"]:
+        raise HTTPException(status_code=403, detail="Only admins can create students")
+    if not current_user.school_id:
+        raise HTTPException(status_code=400, detail="User not assigned to a school")
+
+    clean_name = " ".join(payload.full_name.strip().split())
+    if not clean_name:
+        raise HTTPException(status_code=422, detail="Le nom de l'eleve est requis.")
+
+    school = await db.get(School, current_user.school_id)
+    prefix = school.student_id_prefix if school and school.student_id_prefix else ""
+    current_year_suffix = str(datetime.now().year)[2:]
+    used_codes = {
+        code
+        for code in (
+            await db.execute(
+                select(Student.student_id).where(
+                    Student.school_id == current_user.school_id,
+                    Student.student_id.is_not(None),
+                )
+            )
+        ).scalars().all()
+        if code
+    }
+    serial = len(used_codes) + 1
+    while True:
+        student_id_code = f"{prefix}{current_year_suffix}-{serial:03d}"
+        if student_id_code not in used_codes:
+            break
+        serial += 1
+
+    student = Student(
+        id=str(uuid.uuid4()),
+        school_id=current_user.school_id,
+        full_name=clean_name,
+        student_id=student_id_code,
+        linking_pin=f"{secrets.randbelow(1_000_000):06d}",
+        date_of_birth=payload.date_of_birth,
+        place_of_birth=(payload.place_of_birth or "").strip() or None,
+    )
+    db.add(student)
+    await db.flush()
+
+    if payload.class_id:
+        cls = await db.get(Class, payload.class_id)
+        if not cls or cls.school_id != current_user.school_id:
+            raise HTTPException(status_code=404, detail="Classe introuvable.")
+        db.add(ClassMember(school_id=current_user.school_id, class_id=cls.id, student_id=student.id))
+
+    await record_audit_event(
+        db,
+        action="student.created",
+        actor=current_user,
+        school_id=current_user.school_id,
+        resource_type="student",
+        resource_id=student.id,
+        method=request.method,
+        path=request.url.path,
+        metadata={"class_id": payload.class_id},
+    )
+    await db.commit()
+    await db.refresh(student)
+    return student
+
+
+@router.patch("/students/{student_id}", response_model=StudentAdminOut)
+async def update_admin_student(
+    student_id: str,
+    payload: StudentUpdate,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Admin: update a student's name, birth date, or birth place."""
+    if current_user.role.value not in ["principal", "secretary"]:
+        raise HTTPException(status_code=403, detail="Only admins can update students")
+    if not current_user.school_id:
+        raise HTTPException(status_code=400, detail="User not assigned to a school")
+
+    student = await db.get(Student, student_id)
+    if not student or student.school_id != current_user.school_id:
+        raise HTTPException(status_code=404, detail="Student not found")
+
+    changes = payload.model_dump(exclude_unset=True)
+    if "full_name" in changes and changes["full_name"] is not None:
+        cleaned = " ".join(changes["full_name"].strip().split())
+        if not cleaned:
+            raise HTTPException(status_code=422, detail="Le nom de l'eleve ne peut pas etre vide.")
+        student.full_name = cleaned
+    if "date_of_birth" in changes:
+        student.date_of_birth = changes["date_of_birth"]
+    if "place_of_birth" in changes:
+        student.place_of_birth = (changes["place_of_birth"] or "").strip() or None
+
+    await record_audit_event(
+        db,
+        action="student.updated",
+        actor=current_user,
+        school_id=current_user.school_id,
+        resource_type="student",
+        resource_id=student.id,
+        method=request.method,
+        path=request.url.path,
+        metadata={"fields": sorted(changes.keys())},
+    )
+    await db.commit()
+    await db.refresh(student)
+    return student
 
 
 @router.post("/students/{student_id}/archive")
@@ -171,9 +294,8 @@ async def import_students(
     db: AsyncSession = Depends(get_db)
 ):
     """
-    Import students from a CSV file.
-    Expected columns: full_name, or prenom + nom; optional classe to enrol each
-    student in an existing class of that name.
+    Import students from a CSV or Excel (.xlsx) file.
+    Expected columns: full_name, or prenom + nom; optional classe, date_naissance, lieu_naissance.
     """
     if current_user.role.value not in ["principal", "secretary"]:
         raise HTTPException(status_code=403, detail="Only admins can import data")
@@ -187,22 +309,37 @@ async def import_students(
 
     content = await file.read(settings.media_max_upload_bytes + 1)
     if len(content) > settings.media_max_upload_bytes:
-        raise HTTPException(status_code=413, detail="CSV file is too large.")
-    await scan_upload(content, filename=file.filename, content_type=file.content_type or "text/csv")
-    try:
-        decoded = content.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        raise HTTPException(status_code=400, detail="Le fichier CSV doit etre encode en UTF-8.")
-    try:
-        dialect = csv.Sniffer().sniff(decoded[:4096], delimiters=",;\t")
-    except csv.Error:
-        dialect = csv.excel
-    rows = list(csv.DictReader(io.StringIO(decoded), dialect=dialect))
-    if len(rows) > STUDENT_IMPORT_MAX_ROWS:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Au plus {STUDENT_IMPORT_MAX_ROWS} eleves par fichier.",
-        )
+        raise HTTPException(status_code=413, detail="File is too large.")
+    filename_lower = (file.filename or "").lower()
+    is_xlsx = filename_lower.endswith(".xlsx") or content[:4] == b"PK\x03\x04"
+    await scan_upload(
+        content,
+        filename=file.filename,
+        content_type=file.content_type or (
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" if is_xlsx else "text/csv"
+        ),
+    )
+
+    if is_xlsx:
+        try:
+            rows = read_xlsx_rows(content, max_rows=STUDENT_IMPORT_MAX_ROWS)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    else:
+        try:
+            decoded = content.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            raise HTTPException(status_code=400, detail="Le fichier CSV doit etre encode en UTF-8.")
+        try:
+            dialect = csv.Sniffer().sniff(decoded[:4096], delimiters=",;\t")
+        except csv.Error:
+            dialect = csv.excel
+        rows = list(csv.DictReader(io.StringIO(decoded), dialect=dialect))
+        if len(rows) > STUDENT_IMPORT_MAX_ROWS:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Au plus {STUDENT_IMPORT_MAX_ROWS} eleves par fichier.",
+            )
 
     current_year_suffix = str(datetime.now().year)[2:]
     existing_codes_rows = (
@@ -239,13 +376,17 @@ async def import_students(
             
             # Generate 6-digit random PIN
             pin = f"{secrets.randbelow(1_000_000):06d}"
-            
+            birth_date = parse_flexible_date(_birth_date_from_csv_row(row))
+            birth_place = _birth_place_from_csv_row(row) or None
+
             student = Student(
                 id=str(uuid.uuid4()),
                 full_name=name, 
                 school_id=current_user.school_id,
                 student_id=student_id_code,
-                linking_pin=pin
+                linking_pin=pin,
+                date_of_birth=birth_date,
+                place_of_birth=birth_place,
             )
             db.add(student)
             import_count += 1

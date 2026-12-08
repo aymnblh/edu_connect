@@ -1,7 +1,7 @@
 from urllib.parse import urlparse
 from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator
-from datetime import datetime
-from typing import List, Optional, Any
+from datetime import date, datetime
+from typing import Any, List, Optional
 from app.models import UserRole, AttendanceStatus, RemarkType, ConversationType
 
 class PushTokenRequest(BaseModel):
@@ -48,14 +48,26 @@ class UserUpdate(BaseModel):
 # ─── Students ─────────────────────────────────────────────────────────────────
 
 class StudentCreate(BaseModel):
-    full_name: str
-    school_id: str
+    full_name: str = Field(min_length=1, max_length=255)
+    school_id: str | None = None
+    date_of_birth: date | None = None
+    place_of_birth: str | None = Field(default=None, max_length=120)
+    class_id: str | None = Field(default=None, max_length=36)
+
+
+class StudentUpdate(BaseModel):
+    full_name: str | None = Field(default=None, min_length=1, max_length=255)
+    date_of_birth: date | None = None
+    place_of_birth: str | None = Field(default=None, max_length=120)
+
 
 class StudentOut(BaseModel):
     id: str
     school_id: str
     student_id: str | None = None
     full_name: str
+    date_of_birth: date | None = None
+    place_of_birth: str | None = None
     created_at: datetime
     archived_at: datetime | None = None
     archive_reason: str | None = None

@@ -286,6 +286,26 @@ export const academicsTranslations: TranslationMap = {
     ar: 'طباعة / PDF',
     en: 'Print / PDF',
   },
+  'reportCards.exportClassExcel': {
+    fr: 'Exporter la classe (.xlsx)',
+    ar: 'تصدير القسم (Excel)',
+    en: 'Export Class (.xlsx)',
+  },
+  'reportCards.exportStudentExcel': {
+    fr: 'Exporter (.xlsx)',
+    ar: 'تصدير (Excel)',
+    en: 'Export (.xlsx)',
+  },
+  'reportCards.exportError': {
+    fr: "Impossible d'exporter le fichier Excel.",
+    ar: 'تعذر تصدير ملف Excel.',
+    en: 'Unable to export the Excel file.',
+  },
+  'reportCards.actions': {
+    fr: 'Actions',
+    ar: 'إجراءات',
+    en: 'Actions',
+  },
   'reportCards.sheetTitle': {
     fr: 'Bulletin de notes — {term}',
     ar: 'كشف النقاط — {term}',
@@ -855,6 +875,31 @@ export const academicsTranslations: TranslationMap = {
     fr: 'Barème',
     ar: 'السلم',
     en: 'Max score',
+  },
+  'teacher.gradeType': {
+    fr: "Type d'évaluation",
+    ar: 'نوع التقييم',
+    en: 'Assessment type',
+  },
+  'teacher.gradeType.controle': {
+    fr: 'Contrôle continu',
+    ar: 'المراقبة المستمرة',
+    en: 'Continuous assessment',
+  },
+  'teacher.gradeType.devoir': {
+    fr: 'Devoir',
+    ar: 'الفرض',
+    en: 'Assignment / Test',
+  },
+  'teacher.gradeType.examen': {
+    fr: 'Examen / Composition',
+    ar: 'الاختبار',
+    en: 'Exam',
+  },
+  'teacher.exportGradesExcel': {
+    fr: 'Exporter notes (.xlsx)',
+    ar: 'تصدير النقاط (Excel)',
+    en: 'Export grades (.xlsx)',
   },
   'teacher.gradeComment': {
     fr: 'Observation',

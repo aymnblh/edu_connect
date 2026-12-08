@@ -1,6 +1,6 @@
 import uuid
-from datetime import datetime, timezone
-from sqlalchemy import String, Boolean, ForeignKey, Text, DateTime, Enum as SAEnum, Float, Integer
+from datetime import date, datetime, timezone
+from sqlalchemy import Boolean, Date, DateTime, Enum as SAEnum, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 import enum
@@ -75,6 +75,8 @@ class Student(Base):
     student_id: Mapped[str] = mapped_column(String(20), unique=True, index=True, nullable=True) # e.g. "2026-001"
     linking_pin: Mapped[str] = mapped_column(String(6), nullable=True) # e.g. "123456"
     full_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    date_of_birth: Mapped[date | None] = mapped_column(Date, nullable=True)
+    place_of_birth: Mapped[str | None] = mapped_column(String(120), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     archive_reason: Mapped[str | None] = mapped_column(String(50), nullable=True)

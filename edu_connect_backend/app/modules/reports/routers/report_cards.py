@@ -1,12 +1,16 @@
+import re
 import secrets
 import uuid
 from datetime import datetime, time, timedelta, timezone
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.access import assert_teacher_for_class, teacher_course_scope
 from app.core.audit import record_audit_event
 from app.core.rate_limit import check_rate_limit
 from app.core.rls import set_report_card_verify_code
@@ -29,7 +33,9 @@ from app.models import (
 )
 from app.modules.academics.averages import load_grade_coefficients
 from app.modules.reports.compute import AttendanceRow, CourseRow, StudentRow, build_report_cards, mention_for
+from app.modules.reports.excel_export import build_grades_excel
 from app.modules.reports.models import ReportCard
+from app.modules.schools.calendar import school_year_label
 from app.utils.notifications import create_notification
 
 router = APIRouter(prefix="/report-cards", tags=["Report cards"])
@@ -166,6 +172,165 @@ async def preview_report_cards(
     school_id = _require_admin(current_user)
     cls, semester = await _class_and_semester(db, school_id, class_id, semester_id)
     return await compute_class_report_cards(db, cls, semester)
+
+
+def _safe_filename(value: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9._-]+", "_", value.strip()).strip("_")
+    return cleaned or "export"
+
+
+@router.get("/export-excel")
+async def export_report_cards_excel(
+    class_id: str = Query(...),
+    semester_id: str = Query(...),
+    student_id: str | None = Query(default=None),
+    lang: Literal["fr", "ar", "en"] = Query(default="fr"),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Export official Excel (.xlsx) grade transcripts for a whole class or a single student (approved grades only)."""
+    if not current_user.school_id:
+        raise HTTPException(status_code=400, detail="User not assigned to a school")
+    if current_user.role in ADMIN_ROLES:
+        cls, semester = await _class_and_semester(db, current_user.school_id, class_id, semester_id)
+        scope = None
+    elif current_user.role == UserRole.teacher:
+        cls = await assert_teacher_for_class(class_id, current_user, db, write=False)
+        semester = await db.get(Semester, semester_id)
+        if not semester or semester.school_id != current_user.school_id:
+            raise HTTPException(status_code=404, detail="Trimestre introuvable.")
+        scope = await teacher_course_scope(cls, current_user, db)
+    else:
+        raise HTTPException(status_code=403, detail="Reserve a l'administration et aux enseignants.")
+
+    period_start = datetime.combine(semester.start_date.date(), time.min, tzinfo=timezone.utc)
+    period_end = datetime.combine(semester.end_date.date() + timedelta(days=1), time.min, tzinfo=timezone.utc)
+
+    student_rows = (
+        await db.execute(
+            select(Student.id, Student.full_name, Student.student_id, Student.date_of_birth, Student.place_of_birth)
+            .join(ClassMember, ClassMember.student_id == Student.id)
+            .where(
+                ClassMember.class_id == cls.id,
+                ClassMember.school_id == cls.school_id,
+                Student.school_id == cls.school_id,
+                Student.archived_at.is_(None),
+            )
+            .order_by(Student.full_name)
+        )
+    ).all()
+    students = [
+        {
+            "id": row[0],
+            "full_name": row[1],
+            "student_number": row[2],
+            "date_of_birth": row[3],
+            "place_of_birth": row[4],
+        }
+        for row in student_rows
+    ]
+    target_student = None
+    if student_id:
+        target_student = next((st for st in students if st["id"] == student_id), None)
+        if target_student is None:
+            raise HTTPException(status_code=404, detail="Eleve introuvable dans cette classe.")
+
+    course_rows = (
+        await db.execute(
+            select(
+                Course.id,
+                Course.name,
+                func.coalesce(ClassCourse.coefficient, Course.coefficient),
+                User.full_name,
+            )
+            .join(ClassCourse, ClassCourse.course_id == Course.id)
+            .outerjoin(User, User.id == ClassCourse.teacher_id)
+            .where(ClassCourse.class_id == cls.id, ClassCourse.school_id == cls.school_id)
+        )
+    ).all()
+    courses: list[CourseRow] = []
+    teachers_by_course: dict[str, str] = {}
+    seen_courses: set[str] = set()
+    for cid, cname, coef, tname in course_rows:
+        if cid in seen_courses:
+            continue
+        if scope is not None and not scope.allows(cid, cname):
+            continue
+        seen_courses.add(cid)
+        courses.append(CourseRow(course_id=cid, name=cname, coefficient=coef))
+        if tname:
+            teachers_by_course[cid] = tname
+
+    grades_stmt = select(Grade).where(
+        Grade.class_id == cls.id,
+        Grade.school_id == cls.school_id,
+        Grade.is_approved.is_(True),
+        Grade.date >= period_start,
+        Grade.date < period_end,
+    )
+    if scope is not None:
+        grades_stmt = grades_stmt.where(scope.grade_filter())
+    grades = (await db.execute(grades_stmt)).scalars().all()
+    coefficients = await load_grade_coefficients(db, grades)
+
+    attendance = (
+        await db.execute(
+            select(Attendance.student_id, Attendance.status, Attendance.is_justified).where(
+                Attendance.class_id == cls.id,
+                Attendance.school_id == cls.school_id,
+                Attendance.date >= period_start,
+                Attendance.date < period_end,
+            )
+        )
+    ).all()
+
+    school = await db.get(School, cls.school_id)
+    tenant_cfg = (school.tenant_config or {}) if school else {}
+    official_docs = tenant_cfg.get("official_docs") or {}
+    academic_year = semester.academic_year or cls.academic_year or school_year_label(now=semester.start_date)
+
+    xlsx_bytes = build_grades_excel(
+        students=students,
+        courses=courses,
+        teachers_by_course=teachers_by_course,
+        grades=grades,
+        coefficients=coefficients,
+        attendance=[
+            AttendanceRow(
+                student_id=row[0],
+                status=row[1].value if hasattr(row[1], "value") else str(row[1]),
+                is_justified=bool(row[2]),
+            )
+            for row in attendance
+        ],
+        meta={
+            "school_name": school.name if school else "",
+            "ministry_name": official_docs.get("ministry_name") or "",
+            "education_directorate": official_docs.get("education_directorate") or "",
+            "school_subtitle": official_docs.get("school_subtitle") or "",
+            "school_city": official_docs.get("school_city") or "Alger",
+            "director_title": official_docs.get("director_title") or "",
+            "director_name": official_docs.get("director_name") or "",
+            "class_name": cls.name,
+            "semester_name": semester.name,
+            "academic_year": academic_year,
+        },
+        mention_thresholds=tenant_cfg.get("mentions"),
+        target_student_id=student_id,
+        lang=lang,
+        logo_data=school.logo_data if school else None,
+    )
+
+    base_name = (
+        f"releve_{_safe_filename(target_student['full_name'])}_{_safe_filename(semester.name)}"
+        if target_student
+        else f"releve_classe_{_safe_filename(cls.name)}_{_safe_filename(semester.name)}"
+    )
+    return Response(
+        content=xlsx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{base_name}.xlsx"'},
+    )
 
 
 @router.post("/publish")

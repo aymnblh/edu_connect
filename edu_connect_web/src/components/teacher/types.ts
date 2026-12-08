@@ -31,6 +31,7 @@ export interface Grade {
   subject: string;
   score: number;
   max_score: number;
+  grade_type?: 'controle' | 'devoir' | 'examen' | null;
   coefficient?: number;
   normalized_score?: number;
   is_approved: boolean;
@@ -78,6 +79,7 @@ export type TeacherTab =
   | 'grades'
   | 'homework'
   | 'schedule'
+  | 'vacations'
   | 'meetings'
   | 'announcements'
   | 'chat';
