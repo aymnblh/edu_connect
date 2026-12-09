@@ -35,7 +35,9 @@ export default function VerifyReportCard() {
     <main className="verify-page">
       <div className="glass-card verify-card">
         <div className="login-card-actions"><LocaleSwitcher /></div>
-        <img className="verify-brand" src="/wasel-edu-logo.png" alt="WaselEdu" />
+        <Link to="/login" aria-label="WaselEdu">
+          <img className="verify-brand" src="/wasel-edu-logo.png" alt="WaselEdu" />
+        </Link>
         {cardQuery.isLoading && <p>{t('common.loading')}</p>}
         {card && (
           <>

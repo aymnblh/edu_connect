@@ -94,7 +94,7 @@ export default function Landing() {
     <div className="landing-page">
       <header className="landing-nav">
         <div className="landing-nav-inner">
-          <Link to="/accueil" className="landing-brand">
+          <Link to="/login" className="landing-brand">
             <img src="/wasel-edu-mark.svg" alt="" />
             <span>WaselEdu</span>
           </Link>
@@ -228,9 +228,9 @@ export default function Landing() {
 
             <aside className="landing-hero-snapshot" aria-label={t('landing.hero.cardTitle')}>
               <div className="landing-snapshot-header">
-                <div className="landing-snapshot-emblem">
+                <Link to="/login" className="landing-snapshot-emblem" aria-label={t('landing.nav.login')}>
                   <img src="/wasel-edu-logo.png" alt="WaselEdu" />
-                </div>
+                </Link>
                 <div>
                   <span className="landing-snapshot-kicker">{t('landing.hero.cardKicker')}</span>
                   <h2>{t('landing.hero.cardTitle')}</h2>
@@ -353,10 +353,10 @@ export default function Landing() {
       <footer className="landing-footer">
         <div className="landing-footer-inner">
           <div className="landing-footer-brand">
-            <div className="landing-brand" style={{ color: '#f7f4eb' }}>
+            <Link to="/login" className="landing-brand" style={{ color: '#f7f4eb' }}>
               <img src="/wasel-edu-mark.svg" alt="" />
               <span>WaselEdu</span>
-            </div>
+            </Link>
             <p>{t('landing.footer.tagline')}</p>
             <LocaleSwitcher />
           </div>

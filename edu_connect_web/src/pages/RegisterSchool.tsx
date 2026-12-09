@@ -111,9 +111,9 @@ export default function RegisterSchool() {
 
           <div className="login-card-header">
             <div className="login-logo-wrap">
-              <div className="login-logo">
+              <Link to="/login" className="login-logo" aria-label={t('register.backToLogin')}>
                 <img src="/wasel-edu-logo.png" alt={t('common.appName')} />
-              </div>
+              </Link>
             </div>
             <h2 className="login-title">{t('register.title')}</h2>
             <p className="login-subtitle">{t('register.subtitle')}</p>
