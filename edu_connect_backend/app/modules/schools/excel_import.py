@@ -9,18 +9,15 @@ from xml.etree import ElementTree as ET
 
 import xlsxwriter
 
+from app.core.export_safety import (
+    XLSX_MAX_COLS,
+    XLSX_MAX_TOTAL_UNCOMPRESSED_BYTES,
+    csv_safe_cell,
+    safe_col_index,
+    safe_zip_parse_xml,
+)
+
 _EXCEL_EPOCH = date(1899, 12, 30)
-_CELL_REF_RE = re.compile(r"^([A-Z]+)")
-
-
-def _col_index(cell_ref: str) -> int:
-    match = _CELL_REF_RE.match(cell_ref.upper())
-    if not match:
-        return 0
-    col = 0
-    for ch in match.group(1):
-        col = col * 26 + (ord(ch) - ord("A") + 1)
-    return max(0, col - 1)
 
 
 def _xml_text(element: ET.Element | None) -> str:
@@ -29,10 +26,10 @@ def _xml_text(element: ET.Element | None) -> str:
     return "".join(element.itertext())
 
 
-def _parse_shared_strings(archive: zipfile.ZipFile) -> list[str]:
+def _parse_shared_strings(archive: zipfile.ZipFile, *, budget: list[int]) -> list[str]:
     if "xl/sharedStrings.xml" not in archive.namelist():
         return []
-    root = ET.fromstring(archive.read("xl/sharedStrings.xml"))
+    root = safe_zip_parse_xml(archive, "xl/sharedStrings.xml", remaining_budget=budget)
     strings: list[str] = []
     for si in root:
         if si.tag.endswith("si"):
@@ -57,10 +54,11 @@ def read_xlsx_rows(content: bytes, *, max_rows: int = 2000) -> list[dict[str, st
     except zipfile.BadZipFile as exc:
         raise ValueError("Fichier Excel (.xlsx) invalide.") from exc
 
+    budget = [XLSX_MAX_TOTAL_UNCOMPRESSED_BYTES]
     with archive:
-        shared = _parse_shared_strings(archive)
+        shared = _parse_shared_strings(archive, budget=budget)
         sheet_path = _first_sheet_path(archive)
-        root = ET.fromstring(archive.read(sheet_path))
+        root = safe_zip_parse_xml(archive, sheet_path, remaining_budget=budget)
 
     raw_rows: list[list[str]] = []
     for row_el in root.iter():
@@ -72,7 +70,14 @@ def read_xlsx_rows(content: bytes, *, max_rows: int = 2000) -> list[dict[str, st
             if not (cell.tag.endswith("}c") or cell.tag == "c"):
                 continue
             ref = cell.attrib.get("r", "")
-            idx = _col_index(ref) if ref else (max_col + 1)
+            if ref:
+                idx = safe_col_index(ref, max_cols=XLSX_MAX_COLS)
+                if idx is None:
+                    continue
+            else:
+                idx = max_col + 1
+                if idx >= XLSX_MAX_COLS:
+                    continue
             max_col = max(max_col, idx)
             cell_type = cell.attrib.get("t", "")
 
@@ -139,7 +144,7 @@ def parse_flexible_date(raw: str | None) -> date | None:
 def build_student_import_template_xlsx(rows: list[tuple[str, ...]]) -> bytes:
     """Generate an .xlsx import template matching the CSV columns."""
     output = io.BytesIO()
-    workbook = xlsxwriter.Workbook(output, {"in_memory": True})
+    workbook = xlsxwriter.Workbook(output, {"in_memory": True, "strings_to_formulas": False})
     sheet = workbook.add_worksheet("Eleves")
     header_fmt = workbook.add_format(
         {
@@ -156,7 +161,7 @@ def build_student_import_template_xlsx(rows: list[tuple[str, ...]]) -> bytes:
     for row_idx, row in enumerate(rows):
         fmt = header_fmt if row_idx == 0 else cell_fmt
         for col_idx, val in enumerate(row):
-            sheet.write(row_idx, col_idx, val, fmt)
+            sheet.write_string(row_idx, col_idx, csv_safe_cell(val), fmt)
 
     widths = [18, 18, 14, 16, 20]
     for col_idx, width in enumerate(widths):

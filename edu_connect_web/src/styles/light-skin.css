@@ -1,37 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════
    Professional Light Skin – WaselEdu
    ═══════════════════════════════════════════════════════════════ */
-:root {
-  --primary: #0F766E;
-  --primary-hover: #0B5D56;
-  --primary-soft: rgba(15, 118, 110, 0.08);
-  --bg-color: #F5F6F8;
-  --surface-color: #FFFFFF;
-  --surface-border: #E2E5EA;
-  --border-color: #E2E5EA;
-  --text-color: #1A1D23;
-  --text-primary: #1A1D23;
-  --text-muted: #64707D;
-  --text-secondary: #64707D;
-  --accent: #E85D57;
-  --success: #1A9A6B;
-  --warning: #D4960A;
-  --danger: #D64040;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 14px;
-
-  /* Sidebar tokens */
-  --sidebar-bg: #1E293B;
-  --sidebar-text: #94A3B8;
-  --sidebar-text-hover: #E2E8F0;
-  --sidebar-active-bg: rgba(15, 118, 110, 0.15);
-  --sidebar-active-text: #5EEAD4;
-  --sidebar-active-border: #14B8A6;
-  --sidebar-border: rgba(255, 255, 255, 0.06);
-  --sidebar-user-bg: rgba(255, 255, 255, 0.05);
-}
+/* Design tokens are centralized in src/styles/tokens.css */
 
 body {
   background: var(--bg-color);

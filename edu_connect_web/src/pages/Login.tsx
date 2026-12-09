@@ -132,7 +132,7 @@ export default function Login() {
       <div className="login-brand-side">
         <div className="login-brand-content">
           <div className="login-masthead">
-            <img src="/wasel-edu-logo.png" alt="" />
+            <img src="/wasel-edu-mark.svg" alt="" />
             <span className="login-masthead-name">{t('common.appName')}</span>
             <span className="login-masthead-meta">FR · AR · EN</span>
           </div>

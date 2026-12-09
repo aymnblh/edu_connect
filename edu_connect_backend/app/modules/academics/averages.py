@@ -8,10 +8,66 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import ClassCourse, Course, Grade
 
 
+_COMPONENT_WEIGHTS: dict[str, float] = {
+    "controle": 1.0,
+    "tp": 1.0,
+    "devoir": 1.0,
+    "examen": 2.0,
+}
+
+
 @dataclass
 class _ModuleAverage:
     coefficient: float
-    scores: list[float] = field(default_factory=list)
+    grades: list = field(default_factory=list)
+
+
+def module_average_from_grades(grades: Iterable) -> float | None:
+    """Compute a module average on /20.
+
+    When grades carry Algerian evaluation types (`controle`=01, `tp`=02,
+    `devoir`=03, `examen`=09), apply the official weighting:
+      - with TP: (01 + 02 + 03 + 2 * 09) / 5
+      - without TP: (01 + 03 + 2 * 09) / 4
+    For legacy untyped grades, fall back to a simple arithmetic mean.
+    """
+    grade_list = list(grades)
+    if not grade_list:
+        return None
+
+    typed_present = any(getattr(g, "grade_type", None) in _COMPONENT_WEIGHTS for g in grade_list)
+    if not typed_present:
+        scores = [grade_score_on_twenty(g) for g in grade_list]
+        return sum(scores) / len(scores)
+
+    buckets: dict[str, list[float]] = defaultdict(list)
+    untyped: list[float] = []
+    for g in grade_list:
+        score_20 = grade_score_on_twenty(g)
+        gtype = getattr(g, "grade_type", None)
+        if gtype in _COMPONENT_WEIGHTS:
+            buckets[gtype].append(score_20)
+        else:
+            untyped.append(score_20)
+
+    for score_20 in untyped:
+        if not buckets["controle"]:
+            buckets["controle"].append(score_20)
+        else:
+            buckets["devoir"].append(score_20)
+
+    weighted_sum = 0.0
+    total_weight = 0.0
+    for gtype, weight in _COMPONENT_WEIGHTS.items():
+        vals = buckets.get(gtype)
+        if vals:
+            component_avg = sum(vals) / len(vals)
+            weighted_sum += component_avg * weight
+            total_weight += weight
+
+    if total_weight <= 0:
+        return None
+    return weighted_sum / total_weight
 
 
 def _positive_coefficient(value: float | None) -> float:
@@ -80,15 +136,15 @@ def weighted_average_for_grades(
         coefficient = _positive_coefficient(coefficients_by_grade_id.get(grade.id))
         module = modules.setdefault(module_key, _ModuleAverage(coefficient))
         module.coefficient = coefficient
-        module.scores.append(grade_score_on_twenty(grade))
+        module.grades.append(grade)
 
     weighted_total = 0.0
     coefficient_total = 0.0
     for module in modules.values():
         coefficient = _positive_coefficient(module.coefficient)
-        if not module.scores:
+        module_average = module_average_from_grades(module.grades)
+        if module_average is None:
             continue
-        module_average = sum(module.scores) / len(module.scores)
         weighted_total += module_average * coefficient
         coefficient_total += coefficient
 
@@ -126,6 +182,7 @@ def grade_response(grade: Grade, coefficient: float) -> dict[str, object]:
         "max_score": grade.max_score,
         "grade_type": grade.grade_type,
         "comment": grade.comment,
+        "guidance": getattr(grade, "guidance", None),
         "coefficient": _positive_coefficient(coefficient),
         "normalized_score": round(grade_score_on_twenty(grade), 4),
         "is_approved": grade.is_approved,

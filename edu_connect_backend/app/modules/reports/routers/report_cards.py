@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime, time, timedelta, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy import delete, func, select
@@ -12,6 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.access import assert_teacher_for_class, teacher_course_scope
 from app.core.audit import record_audit_event
+from app.core.config import settings
+from app.core.malware_scan import scan_upload
 from app.core.rate_limit import check_rate_limit
 from app.core.rls import set_report_card_verify_code
 from app.core.security import get_current_user
@@ -331,6 +333,375 @@ async def export_report_cards_excel(
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="{base_name}.xlsx"'},
     )
+
+
+@router.get("/export-ministry")
+async def export_ministry_grade_sheets(
+    semester_id: str = Query(...),
+    class_ids: str = Query(..., description="Comma-separated class IDs"),
+    course_id: str | None = Query(default=None),
+    format: Literal["xlsx", "csv"] = Query(default="xlsx"),
+    approved_only: bool = Query(default=False),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Export grades for one or more classes in the official Ministry 'وثيقة حجز النقاط' format."""
+    if not current_user.school_id:
+        raise HTTPException(status_code=400, detail="User not assigned to a school")
+    if current_user.role not in ADMIN_ROLES and current_user.role != UserRole.teacher:
+        raise HTTPException(status_code=403, detail="Reserve a l'administration et aux enseignants.")
+
+    semester = await db.get(Semester, semester_id)
+    if not semester or semester.school_id != current_user.school_id:
+        raise HTTPException(status_code=404, detail="Trimestre introuvable.")
+
+    requested_ids = list(dict.fromkeys(cid.strip() for cid in class_ids.split(",") if cid.strip()))
+    if not requested_ids:
+        raise HTTPException(status_code=400, detail="Aucune classe selectionnee.")
+    if len(requested_ids) > 50:
+        raise HTTPException(status_code=400, detail="Au plus 50 classes par export.")
+
+    course: Course | None = None
+    if course_id:
+        course = await db.get(Course, course_id)
+        if not course or course.school_id != current_user.school_id:
+            raise HTTPException(status_code=404, detail="Matiere introuvable.")
+
+    from app.modules.academics.routers.grades import build_ministry_block_for_class_course
+    from app.modules.reports.ministry_sync import (
+        build_ministry_grade_sheet_csv,
+        build_ministry_grade_sheet_xlsx,
+    )
+
+    blocks = []
+    for cid in requested_ids:
+        if current_user.role in ADMIN_ROLES:
+            cls = await db.get(Class, cid)
+            if not cls or cls.school_id != current_user.school_id:
+                raise HTTPException(status_code=404, detail="Classe introuvable.")
+            scope = None
+        else:
+            cls = await assert_teacher_for_class(cid, current_user, db, write=False)
+            scope = await teacher_course_scope(cls, current_user, db)
+
+        if course is not None:
+            if scope is not None and not scope.allows(course.id, course.name):
+                raise HTTPException(status_code=403, detail="Vous n'enseignez pas cette matiere dans cette classe.")
+            blocks.append(
+                await build_ministry_block_for_class_course(
+                    db,
+                    cls=cls,
+                    course=course,
+                    subject_label=course.name,
+                    semester=semester,
+                    approved_only=approved_only,
+                    scope=scope,
+                )
+            )
+        else:
+            cc_rows = (
+                await db.execute(
+                    select(Course)
+                    .join(ClassCourse, ClassCourse.course_id == Course.id)
+                    .where(ClassCourse.school_id == cls.school_id, ClassCourse.class_id == cls.id)
+                    .order_by(Course.name)
+                )
+            ).scalars().all()
+            added_for_cls = False
+            for c_item in cc_rows:
+                if scope is not None and not scope.allows(c_item.id, c_item.name):
+                    continue
+                blocks.append(
+                    await build_ministry_block_for_class_course(
+                        db,
+                        cls=cls,
+                        course=c_item,
+                        subject_label=c_item.name,
+                        semester=semester,
+                        approved_only=approved_only,
+                        scope=scope,
+                    )
+                )
+                added_for_cls = True
+            if not added_for_cls:
+                if scope is not None and not (cls.subject and scope.allows(None, cls.subject)):
+                    continue
+                blocks.append(
+                    await build_ministry_block_for_class_course(
+                        db,
+                        cls=cls,
+                        course=None,
+                        subject_label=cls.subject or "",
+                        semester=semester,
+                        approved_only=approved_only,
+                        scope=scope,
+                    )
+                )
+
+    if not blocks:
+        raise HTTPException(status_code=403, detail="Vous n'enseignez aucune matiere dans les classes selectionnees.")
+
+    stamp = _safe_filename(semester.name)
+    if format == "csv":
+        payload_bytes = build_ministry_grade_sheet_csv(blocks)
+        return Response(
+            content=payload_bytes,
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="ministry_notes_{stamp}.csv"'},
+        )
+    payload_bytes = build_ministry_grade_sheet_xlsx(blocks)
+    return Response(
+        content=payload_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="ministry_notes_{stamp}.xlsx"'},
+    )
+
+
+@router.post("/import-ministry-bulletins")
+async def import_ministry_bulletins(
+    request: Request,
+    semester_id: str = Query(...),
+    class_id: str | None = Query(default=None),
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """1-click upload of official Ministry bulletins matched by student matricule (رقم التعريف)."""
+    school_id = _require_admin(current_user)
+    semester = await db.get(Semester, semester_id)
+    if not semester or semester.school_id != school_id:
+        raise HTTPException(status_code=404, detail="Trimestre introuvable.")
+
+    fallback_class: Class | None = None
+    if class_id:
+        fallback_class = await db.get(Class, class_id)
+        if not fallback_class or fallback_class.school_id != school_id:
+            raise HTTPException(status_code=404, detail="Classe introuvable.")
+
+    content = await file.read(settings.media_max_upload_bytes + 1)
+    if len(content) > settings.media_max_upload_bytes:
+        raise HTTPException(status_code=413, detail="Fichier trop volumineux.")
+    lower = (file.filename or "").lower()
+    is_xlsx = lower.endswith(".xlsx") or content[:4] == b"PK\x03\x04"
+    await scan_upload(
+        content,
+        filename=file.filename,
+        content_type=file.content_type
+        or (
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            if is_xlsx
+            else "text/csv"
+        ),
+    )
+
+    from app.modules.reports.ministry_sync import parse_ministry_bulletins
+
+    try:
+        parsed_bulletins = parse_ministry_bulletins(content, file.filename)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    if not parsed_bulletins:
+        raise HTTPException(status_code=400, detail="Aucun bulletin exploitable trouve dans le fichier.")
+
+    school = await db.get(School, school_id)
+    thresholds = (school.tenant_config or {}).get("mentions") if school else None
+
+    student_rows = (
+        await db.execute(
+            select(Student).where(Student.school_id == school_id, Student.archived_at.is_(None))
+        )
+    ).scalars().all()
+    by_matricule: dict[str, Student] = {}
+    by_student_id: dict[str, Student] = {}
+    for st in student_rows:
+        if getattr(st, "matricule", None):
+            by_matricule[str(st.matricule).strip()] = st
+        if st.student_id:
+            by_student_id[str(st.student_id).strip()] = st
+
+    classes_rows = (
+        await db.execute(select(Class).where(Class.school_id == school_id, Class.archived_at.is_(None)))
+    ).scalars().all()
+    classes_by_id = {c.id: c for c in classes_rows}
+    classes_by_name = {c.name.strip().casefold(): c for c in classes_rows}
+
+    memberships = (
+        await db.execute(
+            select(ClassMember.student_id, ClassMember.class_id).where(ClassMember.school_id == school_id)
+        )
+    ).all()
+    student_class_map: dict[str, str] = {}
+    for s_id, c_id in memberships:
+        if c_id in classes_by_id and s_id not in student_class_map:
+            student_class_map[s_id] = c_id
+
+    existing_cards = (
+        await db.execute(
+            select(ReportCard).where(
+                ReportCard.school_id == school_id,
+                ReportCard.semester_id == semester.id,
+            )
+        )
+    ).scalars().all()
+    existing_by_key = {(rc.class_id, rc.student_id): rc for rc in existing_cards}
+
+    imported_count = 0
+    updated_count = 0
+    skipped_count = 0
+    unmatched_matricules: list[str] = []
+    matched_student_names: dict[str, str] = {}
+    now = datetime.now(timezone.utc)
+
+    for item in parsed_bulletins:
+        mat = item.matricule.strip()
+        student = by_matricule.get(mat) or by_student_id.get(mat)
+        if not student:
+            unmatched_matricules.append(mat)
+            skipped_count += 1
+            continue
+
+        target_cls = fallback_class
+        if target_cls is None and item.class_name:
+            target_cls = classes_by_name.get(item.class_name.strip().casefold())
+        if target_cls is None:
+            inferred_cid = student_class_map.get(student.id)
+            if inferred_cid:
+                target_cls = classes_by_id.get(inferred_cid)
+        if target_cls is None:
+            skipped_count += 1
+            continue
+
+        subjects_payload = []
+        weighted_sum = 0.0
+        coef_sum = 0.0
+        for idx, sub in enumerate(item.subjects):
+            avg_val = sub.average
+            coef_val = sub.coefficient if sub.coefficient and sub.coefficient > 0 else 1.0
+            if avg_val is not None:
+                weighted_sum += avg_val * coef_val
+                coef_sum += coef_val
+            subjects_payload.append(
+                {
+                    "key": f"ministry:{idx}:{sub.subject.casefold()}",
+                    "subject": sub.subject,
+                    "coefficient": coef_val,
+                    "average": avg_val,
+                    "grades_count": sum(1 for v in (sub.c01, sub.c02, sub.c03, sub.c09) if v is not None) or (1 if avg_val is not None else 0),
+                    "class_average": None,
+                    "observation": sub.observation or None,
+                }
+            )
+
+        overall_avg = item.overall_average
+        if overall_avg is None and coef_sum > 0:
+            overall_avg = round(weighted_sum / coef_sum, 2)
+
+        mention_val = item.mention or mention_for(overall_avg, thresholds)
+        prev_card = existing_by_key.get((target_cls.id, student.id))
+        verify_code = (prev_card.verify_code if prev_card and prev_card.verify_code else None) or secrets.token_urlsafe(12)
+
+        card_data = {
+            "school_name": school.name if school else None,
+            "class_name": target_cls.name,
+            "semester_name": semester.name,
+            "period_start": semester.start_date.date().isoformat(),
+            "period_end": semester.end_date.date().isoformat(),
+            "student_id": student.id,
+            "student_name": student.full_name,
+            "student_number": student.matricule or student.student_id,
+            "matricule": student.matricule or mat,
+            "subjects": subjects_payload,
+            "overall_average": overall_avg,
+            "rank": item.rank,
+            "class_size": item.class_size or len(parsed_bulletins),
+            "class_average": None,
+            "attendance": {
+                "absences": item.absences,
+                "justified_absences": item.justified_absences,
+                "lates": item.lates,
+            },
+            "mention": mention_val,
+            "appreciation": item.appreciation or None,
+            "council_decision": item.council_decision or None,
+            "source": "ministry",
+            "verify_code": verify_code,
+        }
+
+        if prev_card is not None:
+            prev_card.overall_average = overall_avg
+            prev_card.rank = item.rank
+            prev_card.class_size = item.class_size or len(parsed_bulletins)
+            prev_card.data = card_data
+            prev_card.published_by = current_user.id
+            prev_card.published_at = now
+            prev_card.verify_code = verify_code
+            updated_count += 1
+        else:
+            db.add(
+                ReportCard(
+                    id=str(uuid.uuid4()),
+                    school_id=school_id,
+                    class_id=target_cls.id,
+                    semester_id=semester.id,
+                    student_id=student.id,
+                    overall_average=overall_avg,
+                    rank=item.rank,
+                    class_size=item.class_size or len(parsed_bulletins),
+                    data=card_data,
+                    published_by=current_user.id,
+                    published_at=now,
+                    verify_code=verify_code,
+                )
+            )
+            imported_count += 1
+        matched_student_names[student.id] = student.full_name
+
+    links = []
+    if matched_student_names:
+        links = (
+            await db.execute(
+                select(StudentParent.parent_id, StudentParent.student_id).where(
+                    StudentParent.school_id == school_id,
+                    StudentParent.student_id.in_(list(matched_student_names)),
+                )
+            )
+        ).all()
+        for parent_id, sid in links:
+            await create_notification(
+                db,
+                user_id=parent_id,
+                title="Bulletin officiel disponible",
+                content=f"Le bulletin officiel du {semester.name} de {matched_student_names[sid]} est disponible.",
+                type="INFO",
+                school_id=school_id,
+            )
+
+    await record_audit_event(
+        db,
+        action="report_cards.ministry_imported",
+        actor=current_user,
+        school_id=school_id,
+        resource_type="semester",
+        resource_id=semester.id,
+        method=request.method,
+        path=request.url.path,
+        metadata={
+            "imported": imported_count,
+            "updated": updated_count,
+            "skipped": skipped_count,
+            "unmatched_count": len(unmatched_matricules),
+        },
+    )
+    await db.commit()
+    return {
+        "imported": imported_count,
+        "updated": updated_count,
+        "skipped": skipped_count,
+        "unmatched_matricules": unmatched_matricules[:50],
+        "parents_notified": len(links),
+        "total_parsed": len(parsed_bulletins),
+    }
 
 
 @router.post("/publish")

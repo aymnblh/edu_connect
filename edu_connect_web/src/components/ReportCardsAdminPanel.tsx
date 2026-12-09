@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
-import { FileCheck2, FileSpreadsheet, FileX2, Loader2 } from 'lucide-react';
+import { FileCheck2, FileSpreadsheet, FileUp, FileX2, Loader2 } from 'lucide-react';
 import { api } from '../lib/api';
-import { downloadReportCardExcel } from '../lib/downloads';
+import { downloadAdminMinistryExport, downloadReportCardExcel } from '../lib/downloads';
 import { localeToIntl } from '../lib/formatters';
 import { useLocale } from '../lib/i18n';
 import { useConfirm } from './confirmContextValue';
@@ -39,6 +39,7 @@ export default function ReportCardsAdminPanel({ classes }: ReportCardsAdminPanel
   const [openStudentId, setOpenStudentId] = useState<string | null>(null);
   const [exportingKey, setExportingKey] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
+  const ministryInputRef = useRef<HTMLInputElement | null>(null);
 
   const semestersQuery = useQuery<Semester[]>({
     queryKey: ['report-card-semesters'],
@@ -82,6 +83,62 @@ export default function ReportCardsAdminPanel({ classes }: ReportCardsAdminPanel
     },
     onError: (error) => setNotice(errorMessage(error, t('common.errorGeneric'))),
   });
+
+  const importBulletinsMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await api.post('/report-cards/import-ministry-bulletins', formData, {
+        params: {
+          semester_id: selectedSemesterId,
+          ...(selectedClassId ? { class_id: selectedClassId } : {}),
+        },
+      });
+      return res.data as {
+        imported: number;
+        updated: number;
+        skipped: number;
+        unmatched_matricules: string[];
+        parents_notified: number;
+      };
+    },
+    onSuccess: (result) => {
+      setNotice(
+        t('reportCards.ministryImportedNotice', {
+          imported: result.imported + result.updated,
+          parents: result.parents_notified,
+          skipped: result.skipped,
+        }),
+      );
+      refresh();
+      void queryClient.invalidateQueries({ queryKey: ['report-card-preview'] });
+    },
+    onError: (error) => setNotice(errorMessage(error, t('common.errorGeneric'))),
+  });
+
+  const handleMinistryImportFile = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file && selectedSemesterId) {
+      importBulletinsMutation.mutate(file);
+    }
+    event.target.value = '';
+  };
+
+  const handleExportMinistry = async () => {
+    if (!ready) return;
+    setExportingKey('ministry');
+    try {
+      await downloadAdminMinistryExport({
+        classIds: [selectedClassId],
+        semesterId: selectedSemesterId,
+        format: 'xlsx',
+      });
+    } catch (error) {
+      setNotice(errorMessage(error, t('reportCards.exportError')));
+    } finally {
+      setExportingKey(null);
+    }
+  };
 
   const cards = previewQuery.data ?? [];
   const published = publishedQuery.data ?? [];
@@ -187,6 +244,31 @@ export default function ReportCardsAdminPanel({ classes }: ReportCardsAdminPanel
           >
             {exportingKey === 'class' ? <Loader2 size={14} className="spin-icon" /> : <FileSpreadsheet size={14} />}
             {t('reportCards.exportClassExcel')}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-compact"
+            disabled={Boolean(exportingKey)}
+            onClick={() => void handleExportMinistry()}
+          >
+            {exportingKey === 'ministry' ? <Loader2 size={14} className="spin-icon" /> : <FileSpreadsheet size={14} />}
+            {t('reportCards.exportMinistryExcel')}
+          </button>
+          <input
+            ref={ministryInputRef}
+            type="file"
+            className="sr-only"
+            accept=".xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            onChange={handleMinistryImportFile}
+          />
+          <button
+            type="button"
+            className="btn btn-primary btn-compact"
+            disabled={importBulletinsMutation.isPending || !selectedSemesterId}
+            onClick={() => ministryInputRef.current?.click()}
+          >
+            {importBulletinsMutation.isPending ? <Loader2 size={14} className="spin-icon" /> : <FileUp size={14} />}
+            {t('reportCards.importMinistryBulletins')}
           </button>
         </div>
       )}

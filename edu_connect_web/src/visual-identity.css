@@ -13,41 +13,7 @@
   font-display: swap;
 }
 
-:root {
-  --primary: #0d9488;
-  --primary-hover: #0f766e;
-  --primary-soft: #e6f7f5;
-  --bg-color: #f4f7fb;
-  --surface-color: #ffffff;
-  --surface-border: #e2e8f0;
-  --border-color: #e2e8f0;
-  --text-color: #0f172a;
-  --text-primary: #0f172a;
-  --text-muted: #5b6b7f;
-  --text-secondary: #5b6b7f;
-  --accent: #f97316;
-  --accent-indigo: #4f46e5;
-  --accent-violet: #8b5cf6;
-  --accent-rose: #ec4899;
-  --accent-sky: #0ea5e9;
-  --success: #10b981;
-  --warning: #f59e0b;
-  --danger: #f43f5e;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
-  --sidebar-bg: linear-gradient(180deg, #0f766e 0%, #0d9488 55%, #0f766e 100%);
-  --sidebar-text: rgba(255, 255, 255, 0.86);
-  --sidebar-text-hover: #ffffff;
-  --sidebar-active-bg: #ffffff;
-  --sidebar-active-text: #0f766e;
-  --sidebar-active-border: #fbbf24;
-  --sidebar-border: rgba(255, 255, 255, 0.16);
-  --sidebar-user-bg: rgba(255, 255, 255, 0.12);
-  --paper-muted: #f1f5f9;
-  --chart-grid: #e2e8f0;
-}
+/* Color, typography, and surface tokens are centralized in src/styles/tokens.css */
 
 body {
   background: var(--bg-color);
@@ -139,14 +105,14 @@ html[dir='rtl'] body {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #0d9488 0%, #14b8a6 100%);
+  background: linear-gradient(135deg, var(--primary) 0%, #129FB5 100%);
   color: #ffffff;
-  box-shadow: 0 4px 12px rgba(13, 148, 136, 0.24);
+  box-shadow: 0 4px 12px rgba(14, 138, 158, 0.24);
 }
 
 .btn-primary:hover {
-  background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%);
-  box-shadow: 0 6px 16px rgba(13, 148, 136, 0.32);
+  background: linear-gradient(135deg, var(--primary-hover) 0%, var(--primary) 100%);
+  box-shadow: 0 6px 16px rgba(14, 138, 158, 0.32);
   transform: translateY(-1px);
 }
 
@@ -159,9 +125,9 @@ html[dir='rtl'] body {
 
 .btn-secondary:hover,
 .btn-outline:hover {
-  background: #f0fdfa;
-  border-color: #5eead4;
-  color: #0f766e;
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary-hover);
 }
 
 .input-field,
@@ -187,7 +153,7 @@ html[dir='rtl'] body {
 .form-label {
   color: var(--text-secondary);
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.02em;
 }
 
@@ -199,10 +165,10 @@ html[dir='rtl'] body {
 }
 
 .realtime-pill {
-  background: linear-gradient(135deg, #f0fdfa 0%, #eef2ff 100%);
-  border: 1px solid #99f6e4;
-  color: #0f766e;
-  font-weight: 650;
+  background: var(--primary-soft);
+  border: 1px solid rgba(14, 138, 158, 0.35);
+  color: var(--primary-hover);
+  font-weight: 600;
 }
 
 .badge-success,
@@ -1339,7 +1305,11 @@ html[dir='rtl'] .dashboard-action-arrow {
   overflow: hidden;
   flex: 1.12;
   padding: 38px clamp(36px, 5vw, 76px);
-  background: linear-gradient(145deg, #0f766e 0%, #0d9488 48%, #2563eb 100%);
+  background-color: #1D354D;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cpath d='M 28 110 A 82 82 0 0 1 110 28' fill='none' stroke='%23FFFFFF' stroke-opacity='0.07' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M 192 110 A 82 82 0 0 1 110 192' fill='none' stroke='%23F2B830' stroke-opacity='0.09' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"),
+    linear-gradient(155deg, #1D354D 0%, #0A6C7D 58%, #0E8A9E 100%);
+  background-size: 220px 220px, cover;
   border: 0;
   color: #ffffff;
 }
@@ -1349,8 +1319,8 @@ html[dir='rtl'] .dashboard-action-arrow {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(circle at 85% 15%, rgba(251, 191, 36, 0.25) 0%, transparent 45%),
-    radial-gradient(circle at 15% 85%, rgba(236, 72, 153, 0.2) 0%, transparent 48%);
+    radial-gradient(circle at 86% 14%, rgba(242, 184, 48, 0.16) 0%, transparent 42%),
+    radial-gradient(circle at 14% 88%, rgba(240, 131, 68, 0.14) 0%, transparent 44%);
   pointer-events: none;
 }
 
@@ -1382,16 +1352,17 @@ html[dir='rtl'] .dashboard-action-arrow {
 
 .login-masthead-name {
   color: #ffffff;
+  font-family: var(--font-display);
   font-size: 18px;
-  font-weight: 750;
-  letter-spacing: -0.025em;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .login-masthead-meta {
   margin-inline-start: auto;
   color: rgba(255, 255, 255, 0.85);
   font-size: 10px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.11em;
   text-transform: uppercase;
 }
@@ -1402,10 +1373,10 @@ html[dir='rtl'] .dashboard-action-arrow {
   gap: 7px;
   margin-bottom: 20px;
   padding: 6px 14px;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   border-radius: 999px;
-  color: #fef08a;
+  color: #F2B830;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -1426,7 +1397,7 @@ html[dir='rtl'] .dashboard-action-arrow {
 }
 
 .login-hero-gradient {
-  background: linear-gradient(90deg, #fde68a 0%, #fdba74 100%);
+  background: linear-gradient(90deg, #F2B830 0%, #F08344 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;

@@ -201,6 +201,7 @@ export async function logoutSession(): Promise<void> {
   } catch {
     // Local logout must still complete if the network is unavailable.
   }
+  clearImpersonationState();
   clearWorkspaceStorage();
   clearAppQueryCache();
 }

@@ -291,6 +291,21 @@ export const academicsTranslations: TranslationMap = {
     ar: 'تصدير القسم (Excel)',
     en: 'Export Class (.xlsx)',
   },
+  'reportCards.exportMinistryExcel': {
+    fr: 'Exporter Ministère (.xlsx)',
+    ar: 'تصدير للوزارة (Excel)',
+    en: 'Export Ministry (.xlsx)',
+  },
+  'reportCards.importMinistryBulletins': {
+    fr: 'Importer bulletins (1 clic)',
+    ar: 'استيراد الكشوف (نقرة واحدة)',
+    en: 'Import bulletins (1 click)',
+  },
+  'reportCards.ministryImportedNotice': {
+    fr: '{imported} bulletin(s) importé(s) et publié(s) ({parents} parent(s) notifié(s), {skipped} ignoré(s)).',
+    ar: 'تم استيراد ونشر {imported} كشف نقاط (إشعار {parents} ولي، تخطي {skipped}).',
+    en: '{imported} report card(s) imported and published ({parents} parent(s) notified, {skipped} skipped).',
+  },
   'reportCards.exportStudentExcel': {
     fr: 'Exporter (.xlsx)',
     ar: 'تصدير (Excel)',
@@ -882,24 +897,44 @@ export const academicsTranslations: TranslationMap = {
     en: 'Assessment type',
   },
   'teacher.gradeType.controle': {
-    fr: 'Contrôle continu',
-    ar: 'المراقبة المستمرة',
-    en: 'Continuous assessment',
+    fr: 'Contrôle continu (01)',
+    ar: 'التقييم المستمر (01)',
+    en: 'Continuous assessment (01)',
+  },
+  'teacher.gradeType.tp': {
+    fr: 'TP / Oral (02)',
+    ar: 'أعمال تطبيقية / شفوي (02)',
+    en: 'Lab / Oral (02)',
   },
   'teacher.gradeType.devoir': {
-    fr: 'Devoir',
-    ar: 'الفرض',
-    en: 'Assignment / Test',
+    fr: 'Devoir (03)',
+    ar: 'معدل الفروض (03)',
+    en: 'Assignment / Test (03)',
   },
   'teacher.gradeType.examen': {
-    fr: 'Examen / Composition',
-    ar: 'الاختبار',
-    en: 'Exam',
+    fr: 'Examen / Composition (09)',
+    ar: 'الاختبار (09)',
+    en: 'Exam (09)',
   },
   'teacher.exportGradesExcel': {
     fr: 'Exporter notes (.xlsx)',
     ar: 'تصدير النقاط (Excel)',
     en: 'Export grades (.xlsx)',
+  },
+  'teacher.exportMinistryExcel': {
+    fr: 'Exporter Ministère (.xlsx)',
+    ar: 'تصدير للوزارة (Excel)',
+    en: 'Export Ministry (.xlsx)',
+  },
+  'teacher.gradeGuidance': {
+    fr: 'Orientation / Conseil (cons)',
+    ar: 'الإرشادات (cons)',
+    en: 'Guidance / Advice (cons)',
+  },
+  'teacher.gradeGuidancePlaceholder': {
+    fr: 'Ex. يجب التركيز على التطبيقات...',
+    ar: 'مثال: يجب التركيز على الأعمال التطبيقية...',
+    en: 'Example: Focus on practical exercises...',
   },
   'teacher.gradeComment': {
     fr: 'Observation',

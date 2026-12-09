@@ -38,6 +38,7 @@ export interface Student {
   id: string;
   school_id: string;
   student_id?: string | null;
+  matricule?: string | null;
   linking_pin?: string | null;
   full_name: string;
   date_of_birth?: string | null;
@@ -59,6 +60,7 @@ export interface SchoolClass {
   name: string;
   subject?: string | null;
   join_code: string;
+  ministry_code?: string | null;
   academic_year?: string | null;
   archived_at?: string | null;
   created_at: string;
@@ -70,7 +72,9 @@ export interface Course {
   id: string;
   name: string;
   school_id: string;
+  code?: string | null;
   coefficient?: number;
+  has_tp?: boolean;
   created_at: string;
 }
 

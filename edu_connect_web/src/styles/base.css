@@ -1,25 +1,4 @@
-:root {
-  --primary: #14B8A6; /* Premium Vibrant Teal */
-  --primary-hover: #0D9488;
-  --bg-color: #0A0D16; /* Deep Obsidian */
-  --surface-color: rgba(20, 26, 42, 0.5); /* Semi-transparent Glass */
-  --surface-border: rgba(255, 255, 255, 0.08);
-  --border-color: var(--surface-border);
-  --text-color: #F8FAFC; /* Slate 50 */
-  --text-primary: var(--text-color);
-  --text-muted: #94A3B8; /* Slate 400 */
-  --text-secondary: var(--text-muted);
-  
-  --accent: #F43F5E; /* Rose accent */
-  --success: #10B981;
-  --warning: #F59E0B;
-  --danger: #EF4444;
-  
-  --radius-sm: 8px;
-  --radius-md: 14px;
-  --radius-lg: 20px;
-  --radius-xl: 28px;
-}
+/* Base tokens are centralized in src/styles/tokens.css */
 
 * {
   margin: 0;

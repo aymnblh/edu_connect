@@ -24,8 +24,25 @@ const rules = [
     pattern: /\bservice_role\b.{0,80}\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/gi,
   },
   {
+    name: 'Google/Firebase API key literal',
+    pattern: /\bAIza[0-9A-Za-z_-]{35}\b/g,
+  },
+  {
+    name: 'GCP service account JSON',
+    pattern: /"type"\s*:\s*"service_account"/g,
+  },
+  {
+    name: 'GitHub token literal',
+    pattern: /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g,
+  },
+  {
+    name: 'age private key literal',
+    pattern: /\bAGE-SECRET-KEY-1[0-9A-Z]{30,}\b/g,
+  },
+  {
     name: 'backend-only environment name',
     pattern: /\b(DATABASE_URL|REDIS_URL|PRIVATE_KEY|PUBLIC_KEY|PRIVATE_KEY_PATH|PUBLIC_KEY_PATH|PREVIOUS_PUBLIC_KEY_PATH|SERVER_FINGERPRINT_SALT|PLATFORM_SECRET|NTFY_AUTH_TOKEN|HEALTH_DATA_KEY|HEALTH_DATA_PREVIOUS_KEYS|FCM_SERVICE_ACCOUNT_JSON|FCM_SERVICE_ACCOUNT_FILE|TEST_DATABASE_URL)\b/g,
+    redact: false,
   },
   {
     name: 'hard-coded secret assignment',
@@ -66,10 +83,18 @@ function lineAndColumn(content, index) {
   };
 }
 
+function redactSecret(raw) {
+  const normalized = raw.replace(/\s+/g, ' ');
+  if (normalized.length <= 12) {
+    return `[redacted len=${normalized.length}]`;
+  }
+  return `${normalized.slice(0, 4)}...${normalized.slice(-4)} (len=${normalized.length})`;
+}
+
 function findingMessage(root, file, rule, content, match) {
   const location = lineAndColumn(content, match.index);
-  const matched = match[0].replace(/\s+/g, ' ').slice(0, 120);
-  return `${relative(root, file)}:${location.line}:${location.column} ${rule.name}: ${matched}`;
+  const preview = rule.redact === false ? match[0].replace(/\s+/g, ' ').slice(0, 120) : redactSecret(match[0]);
+  return `${relative(root, file)}:${location.line}:${location.column} ${rule.name}: ${preview}`;
 }
 
 function scanContent(root, file, content) {

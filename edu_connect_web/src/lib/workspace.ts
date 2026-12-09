@@ -191,8 +191,19 @@ export function notifyWorkspaceSessionChanged(): void {
 
 export function clearWorkspaceStorage(): void {
   workspaceSessionKeys.forEach(removeWorkspaceSessionItem);
-  safeLocalStorage()?.removeItem?.(rememberedSessionHintKey);
-  safeLocalStorage()?.removeItem?.(driverOfflineQueueKey);
+  const local = safeLocalStorage();
+  local?.removeItem?.(rememberedSessionHintKey);
+  local?.removeItem?.(driverOfflineQueueKey);
+  if (local && typeof local.length === 'number' && typeof local.key === 'function') {
+    const driverKeys: string[] = [];
+    for (let i = 0; i < local.length; i += 1) {
+      const k = local.key(i);
+      if (k && k.startsWith(`${driverOfflineQueueKey}_`)) {
+        driverKeys.push(k);
+      }
+    }
+    driverKeys.forEach((k) => local.removeItem(k));
+  }
   safeSessionStorage()?.removeItem?.('superadmin_impersonation_meta');
   safeSessionStorage()?.removeItem?.('superadmin_return_user');
   notifyWorkspaceSessionChanged();

@@ -1,0 +1,122 @@
+/* ============================================================================
+   WaselEdu Unified Design System Tokens (Single Source of Truth)
+   Palette derived directly from the official WaselEdu emblem:
+   - Teal (#0E8A9E): "Wasel" / School-Family Link & Academics
+   - Coral Orange (#F08344): "Ed" / Human Communication & Secondary CTAs
+   - Leaf Green (#74B83F): "u" / Attendance, Canteen & Validated Status
+   - Bus Amber (#F2B830): School Bus / Transport & Soft Warnings
+   - Deep Ink (#1D354D): Emblem Outlines / Headings & High-Contrast Text
+   ============================================================================ */
+
+:root {
+  /* Brand Core */
+  --primary: #0E8A9E;
+  --primary-hover: #0A6C7D;
+  --primary-soft: #E8F6F8;
+  --primary-ring: rgba(14, 138, 158, 0.18);
+
+  --accent: #F08344;
+  --accent-hover: #DC6D2E;
+  --accent-soft: #FFF3EB;
+
+  --success: #74B83F;
+  --success-soft: #F1F9EA;
+
+  --warning: #F2B830;
+  --warning-soft: #FEF8E7;
+
+  --danger: #D94848;
+  --danger-soft: #FDECEC;
+
+  /* 4-Pillar Module Accents (mapped to emblem icons) */
+  --mod-academics: #0E8A9E;
+  --mod-comms: #F08344;
+  --mod-canteen: #74B83F;
+  --mod-transport: #F2B830;
+
+  /* Legacy accent aliases mapped to brand palette (eliminates off-brand rainbow hues) */
+  --accent-indigo: #1D354D;
+  --accent-violet: #0A6C7D;
+  --accent-rose: #F08344;
+  --accent-sky: #0E8A9E;
+
+  /* Surfaces & Ink */
+  --ink: #1D354D;
+  --bg-color: #F8FAF9;
+  --surface-color: #FFFFFF;
+  --surface-border: #E2E8EE;
+  --border-color: #E2E8EE;
+  --paper-muted: #F1F5F6;
+  --chart-grid: #E2E8EE;
+
+  --text-color: #1D354D;
+  --text-primary: #1D354D;
+  --text-muted: #5A6D82;
+  --text-secondary: #5A6D82;
+
+  /* Sidebar */
+  --sidebar-bg: linear-gradient(180deg, #0A6C7D 0%, #0E8A9E 60%, #0A6C7D 100%);
+  --sidebar-text: rgba(255, 255, 255, 0.88);
+  --sidebar-text-hover: #FFFFFF;
+  --sidebar-active-bg: #FFFFFF;
+  --sidebar-active-text: #0A6C7D;
+  --sidebar-active-border: #F2B830;
+  --sidebar-border: rgba(255, 255, 255, 0.16);
+  --sidebar-user-bg: rgba(255, 255, 255, 0.12);
+
+  /* Typography */
+  --font-display: 'Cairo', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-ar: 'Cairo', 'Inter', sans-serif;
+
+  /* Radii */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+}
+
+/* Display typography for headings & brand identity */
+h1,
+h2,
+h3,
+.landing-brand,
+.sidebar-brand-title,
+.page-title {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+}
+
+html[dir='rtl'] h1,
+html[dir='rtl'] h2,
+html[dir='rtl'] h3,
+html[dir='rtl'] body {
+  font-family: var(--font-ar);
+  letter-spacing: 0;
+}
+
+/* Tabular numerals for grades, averages, attendance & KPI alignment */
+table,
+.kpi-value,
+.kpi-number,
+.stat-value,
+.grade-value,
+.average-badge,
+input[type='number'] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Replace generic AI blurred blobs with subtle WaselEdu connecting-arc watermark */
+.ambient-bg {
+  background-color: var(--bg-color);
+  background-image:
+    radial-gradient(circle at 8% 12%, rgba(14, 138, 158, 0.06) 0%, transparent 42%),
+    radial-gradient(circle at 92% 88%, rgba(240, 131, 68, 0.05) 0%, transparent 42%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cpath d='M 20 80 A 60 60 0 0 1 80 20' fill='none' stroke='%230E8A9E' stroke-opacity='0.05' stroke-width='1.5' stroke-linecap='round'/%3E%3Cpath d='M 140 80 A 60 60 0 0 1 80 140' fill='none' stroke='%23F08344' stroke-opacity='0.045' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-size: auto, auto, 160px 160px;
+}
+
+.ambient-blob-1,
+.ambient-blob-2 {
+  display: none !important;
+}

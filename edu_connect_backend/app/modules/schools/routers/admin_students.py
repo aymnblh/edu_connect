@@ -1,11 +1,13 @@
 """Student lifecycle, CSV import, PIN, and parent-linking admin endpoints."""
 import csv
 import io
+import math
 import secrets
+import string
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,6 +19,8 @@ from app.db.database import get_db
 from app.models import (
     Class,
     ClassMember,
+    Course,
+    Grade,
     PendingLink,
     RefreshToken,
     School,
@@ -43,6 +47,7 @@ from .admin_shared import (
     _birth_date_from_csv_row,
     _birth_place_from_csv_row,
     _class_name_from_csv_row,
+    _matricule_from_csv_row,
     _student_name_from_csv_row,
 )
 
@@ -117,6 +122,7 @@ async def create_admin_student(
         school_id=current_user.school_id,
         full_name=clean_name,
         student_id=student_id_code,
+        matricule=(payload.matricule or "").strip() or None,
         linking_pin=f"{secrets.randbelow(1_000_000):06d}",
         date_of_birth=payload.date_of_birth,
         place_of_birth=(payload.place_of_birth or "").strip() or None,
@@ -170,6 +176,8 @@ async def update_admin_student(
         if not cleaned:
             raise HTTPException(status_code=422, detail="Le nom de l'eleve ne peut pas etre vide.")
         student.full_name = cleaned
+    if "matricule" in changes:
+        student.matricule = (changes["matricule"] or "").strip() or None
     if "date_of_birth" in changes:
         student.date_of_birth = changes["date_of_birth"]
     if "place_of_birth" in changes:
@@ -378,12 +386,14 @@ async def import_students(
             pin = f"{secrets.randbelow(1_000_000):06d}"
             birth_date = parse_flexible_date(_birth_date_from_csv_row(row))
             birth_place = _birth_place_from_csv_row(row) or None
+            matricule_val = _matricule_from_csv_row(row) or None
 
             student = Student(
                 id=str(uuid.uuid4()),
                 full_name=name, 
                 school_id=current_user.school_id,
                 student_id=student_id_code,
+                matricule=matricule_val,
                 linking_pin=pin,
                 date_of_birth=birth_date,
                 place_of_birth=birth_place,
@@ -412,6 +422,260 @@ async def import_students(
         "skipped": skipped_count,
         "assigned": assigned_count,
         "unknown_classes": sorted(unknown_classes),
+    }
+
+
+@router.post("/import/ministry-sheet")
+async def import_ministry_sheet(
+    request: Request,
+    import_grades: bool = Query(default=True),
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Import classes, students (with 16-digit matricule), subject TP flags and optional grades
+    from an official Ministry 'وثيقة حجز النقاط' (.csv or .xlsx) file.
+    """
+    if current_user.role.value not in ["principal", "secretary"]:
+        raise HTTPException(status_code=403, detail="Only admins can import data")
+    if not current_user.school_id:
+        raise HTTPException(status_code=400, detail="User not assigned to a school")
+
+    school_id = current_user.school_id
+    content = await file.read(settings.media_max_upload_bytes + 1)
+    if len(content) > settings.media_max_upload_bytes:
+        raise HTTPException(status_code=413, detail="File is too large.")
+    lower = (file.filename or "").lower()
+    is_xlsx = lower.endswith(".xlsx") or content[:4] == b"PK\x03\x04"
+    await scan_upload(
+        content,
+        filename=file.filename,
+        content_type=file.content_type
+        or (
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            if is_xlsx
+            else "text/csv"
+        ),
+    )
+
+    from app.modules.reports.ministry_sync import parse_ministry_grade_sheet
+
+    try:
+        blocks = parse_ministry_grade_sheet(content, file.filename)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    if not blocks:
+        raise HTTPException(status_code=400, detail="Aucun bloc 'وثيقة حجز النقاط' detecte dans ce fichier.")
+
+    school = await db.get(School, school_id)
+    prefix = school.student_id_prefix if school and school.student_id_prefix else ""
+    current_year_suffix = str(datetime.now().year)[2:]
+
+    existing_students = (
+        await db.execute(select(Student).where(Student.school_id == school_id))
+    ).scalars().all()
+    used_codes = {s.student_id for s in existing_students if s.student_id}
+    by_matricule = {s.matricule.strip(): s for s in existing_students if getattr(s, "matricule", None)}
+    by_name_dob = {
+        (" ".join(s.full_name.split()).casefold(), s.date_of_birth): s
+        for s in existing_students
+    }
+
+    existing_classes = (
+        await db.execute(select(Class).where(Class.school_id == school_id))
+    ).scalars().all()
+    classes_by_code = {c.ministry_code.strip(): c for c in existing_classes if getattr(c, "ministry_code", None)}
+    classes_by_name = {" ".join(c.name.split()).casefold(): c for c in existing_classes}
+
+    existing_courses = (
+        await db.execute(select(Course).where(Course.school_id == school_id))
+    ).scalars().all()
+    courses_by_code = {c.code.strip(): c for c in existing_courses if c.code}
+    courses_by_name = {" ".join(c.name.split()).casefold(): c for c in existing_courses}
+
+    existing_memberships = {
+        (cid, sid)
+        for cid, sid in (
+            await db.execute(select(ClassMember.class_id, ClassMember.student_id).where(ClassMember.school_id == school_id))
+        ).all()
+    }
+
+    classes_created = 0
+    students_created = 0
+    students_updated = 0
+    grades_imported = 0
+
+    for block in blocks:
+        if school:
+            cfg = dict(school.tenant_config or {})
+            changed_cfg = False
+            if block.school_code and not cfg.get("ministry_school_code"):
+                cfg["ministry_school_code"] = block.school_code
+                changed_cfg = True
+            if block.directorate:
+                docs_cfg = dict(cfg.get("official_docs") or {})
+                if not docs_cfg.get("education_directorate"):
+                    docs_cfg["education_directorate"] = block.directorate
+                    cfg["official_docs"] = docs_cfg
+                    changed_cfg = True
+            if changed_cfg:
+                school.tenant_config = cfg
+
+        # Resolve or create Class
+        cls = (classes_by_code.get(block.class_code) if block.class_code else None) or classes_by_name.get(
+            " ".join(block.class_label.split()).casefold()
+        )
+        if cls is None:
+            join_code = "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(6))
+            cls = Class(
+                id=str(uuid.uuid4()),
+                school_id=school_id,
+                name=block.class_label or block.class_code,
+                subject=block.subject_label or None,
+                join_code=join_code,
+                ministry_code=block.class_code or None,
+                academic_year=block.academic_year or None,
+            )
+            db.add(cls)
+            await db.flush()
+            if cls.ministry_code:
+                classes_by_code[cls.ministry_code] = cls
+            classes_by_name[" ".join(cls.name.split()).casefold()] = cls
+            classes_created += 1
+        elif block.class_code and not getattr(cls, "ministry_code", None):
+            cls.ministry_code = block.class_code
+            classes_by_code[block.class_code] = cls
+
+        # Resolve or create Course
+        course: Course | None = None
+        if block.subject_code or block.subject_label:
+            norm_sub = " ".join(block.subject_label.split()).casefold()
+            course = (courses_by_code.get(block.subject_code) if block.subject_code else None) or courses_by_name.get(norm_sub)
+            if course is None and block.subject_label:
+                course = Course(
+                    id=str(uuid.uuid4()),
+                    school_id=school_id,
+                    name=block.subject_label,
+                    code=block.subject_code or None,
+                    has_tp=block.has_tp,
+                )
+                db.add(course)
+                await db.flush()
+                if course.code:
+                    courses_by_code[course.code] = course
+                courses_by_name[norm_sub] = course
+            elif course is not None:
+                if block.subject_code and not course.code:
+                    course.code = block.subject_code
+                if block.has_tp and not course.has_tp:
+                    course.has_tp = True
+
+        # Resolve or create Students & optional Grades
+        for row in block.rows:
+            mat = row.matricule.strip()
+            full_name = " ".join(p for p in [row.prenom, row.nom] if p).strip() or " ".join(p for p in [row.nom, row.prenom] if p).strip()
+            alt_name = " ".join(p for p in [row.nom, row.prenom] if p).strip()
+
+            student = by_matricule.get(mat) if mat else None
+            if student is None and row.date_of_birth is not None:
+                student = by_name_dob.get((full_name.casefold(), row.date_of_birth)) or by_name_dob.get(
+                    (alt_name.casefold(), row.date_of_birth)
+                )
+
+            if student is None:
+                serial = len(used_codes) + 1
+                while True:
+                    student_id_code = f"{prefix}{current_year_suffix}-{serial:03d}"
+                    if student_id_code not in used_codes:
+                        used_codes.add(student_id_code)
+                        break
+                    serial += 1
+                student = Student(
+                    id=str(uuid.uuid4()),
+                    school_id=school_id,
+                    full_name=alt_name or full_name,
+                    student_id=student_id_code,
+                    matricule=mat or None,
+                    linking_pin=f"{secrets.randbelow(1_000_000):06d}",
+                    date_of_birth=row.date_of_birth,
+                )
+                db.add(student)
+                await db.flush()
+                if mat:
+                    by_matricule[mat] = student
+                students_created += 1
+            else:
+                changed = False
+                if mat and not getattr(student, "matricule", None):
+                    student.matricule = mat
+                    by_matricule[mat] = student
+                    changed = True
+                if row.date_of_birth and not student.date_of_birth:
+                    student.date_of_birth = row.date_of_birth
+                    changed = True
+                if changed:
+                    students_updated += 1
+
+            if (cls.id, student.id) not in existing_memberships:
+                db.add(ClassMember(school_id=school_id, class_id=cls.id, student_id=student.id))
+                existing_memberships.add((cls.id, student.id))
+
+            if import_grades:
+                grade_items = [
+                    ("controle", row.c01),
+                    ("tp", row.c02),
+                    ("devoir", row.c03),
+                    ("examen", row.c09),
+                ]
+                for gtype, val in grade_items:
+                    if val is None or not math.isfinite(val) or val < 0 or val > 20:
+                        continue
+                    db.add(
+                        Grade(
+                            id=str(uuid.uuid4()),
+                            school_id=school_id,
+                            class_id=cls.id,
+                            student_id=student.id,
+                            student_name=student.full_name,
+                            course_id=course.id if course else None,
+                            subject=course.name if course else (block.subject_label or "Matiere"),
+                            score=val,
+                            max_score=20.0,
+                            grade_type=gtype,
+                            comment=row.obs or None,
+                            guidance=row.cons or None,
+                            is_approved=False,
+                            created_by=current_user.id,
+                        )
+                    )
+                    grades_imported += 1
+
+    await record_audit_event(
+        db,
+        action="ministry_sheet.imported",
+        actor=current_user,
+        school_id=school_id,
+        resource_type="school",
+        resource_id=school_id,
+        method=request.method,
+        path=request.url.path,
+        metadata={
+            "blocks": len(blocks),
+            "classes_created": classes_created,
+            "students_created": students_created,
+            "students_updated": students_updated,
+            "grades_imported": grades_imported,
+        },
+    )
+    await db.commit()
+    return {
+        "status": "success",
+        "blocks": len(blocks),
+        "classes_created": classes_created,
+        "students_created": students_created,
+        "students_updated": students_updated,
+        "grades_imported": grades_imported,
     }
 
 
@@ -621,6 +885,9 @@ async def unlink_parent_from_student(
             RefreshToken.user_id == parent_id,
         )
     )
+    parent_user = await db.get(User, parent_id)
+    if parent_user and parent_user.school_id == current_user.school_id:
+        parent_user.token_version = (parent_user.token_version or 0) + 1
     await record_audit_event(
         db,
         action="student.parent_unlinked",
@@ -684,6 +951,9 @@ async def revoke_student_link(
                 RefreshToken.user_id == parent_id,
             )
         )
+        parent_user = await db.get(User, parent_id)
+        if parent_user and parent_user.school_id == current_user.school_id:
+            parent_user.token_version = (parent_user.token_version or 0) + 1
 
     await record_audit_event(
         db,

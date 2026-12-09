@@ -17,16 +17,7 @@ from app.models import Attendance, Class, ClassMember, Grade, Remark, Student, S
 router = APIRouter(prefix="/security", tags=["Security"])
 
 
-_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
-
-
-def _csv_safe_cell(value: object) -> str:
-    """Neutralize spreadsheet formula triggers (CWE-1236) in exported CSV cells."""
-    text = "" if value is None else str(value)
-    stripped = text.lstrip(" ")
-    if stripped and stripped[0] in _CSV_FORMULA_PREFIXES:
-        return f"'{text}"
-    return text
+from app.core.export_safety import csv_safe_cell as _csv_safe_cell
 
 
 def _dt(value: datetime | None) -> str | None:

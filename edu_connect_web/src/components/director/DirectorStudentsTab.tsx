@@ -65,6 +65,7 @@ export default function DirectorStudentsTab({
   const { confirm } = useConfirm();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const ministrySheetInputRef = useRef<HTMLInputElement | null>(null);
   const [studentSearch, setStudentSearch] = useState('');
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [linkLabel, setLinkLabel] = useState('parent');
@@ -74,6 +75,7 @@ export default function DirectorStudentsTab({
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [studentForm, setStudentForm] = useState({
     full_name: '',
+    matricule: '',
     date_of_birth: '',
     place_of_birth: '',
     class_id: '',
@@ -92,7 +94,7 @@ export default function DirectorStudentsTab({
     const search = studentSearch.trim().toLowerCase();
     if (!search) return students;
     return students.filter((student) =>
-      [student.full_name, student.student_id, student.linking_pin]
+      [student.full_name, student.student_id, student.matricule, student.linking_pin]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(search)),
     );
@@ -136,10 +138,42 @@ export default function DirectorStudentsTab({
     onError: (error) => addToast(getApiErrorMessage(error), 'error'),
   });
 
+  const importMinistrySheetMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await api.post('/admin/import/ministry-sheet', formData);
+      return res.data as {
+        blocks: number;
+        classes_created: number;
+        students_created: number;
+        students_updated: number;
+        grades_imported: number;
+      };
+    },
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ['director-students'] });
+      queryClient.invalidateQueries({ queryKey: ['director-classes'] });
+      queryClient.invalidateQueries({ queryKey: ['director-courses'] });
+      queryClient.invalidateQueries({ queryKey: ['director-analytics'] });
+      addToast(
+        t('director.toast.ministrySheetImported', {
+          created: result.students_created,
+          updated: result.students_updated,
+          grades: result.grades_imported,
+        }),
+        'success',
+      );
+      if (ministrySheetInputRef.current) ministrySheetInputRef.current.value = '';
+    },
+    onError: (error) => addToast(getApiErrorMessage(error), 'error'),
+  });
+
   const createStudentMutation = useMutation({
     mutationFn: async () => {
       const res = await api.post<Student>('/admin/students', {
         full_name: studentForm.full_name.trim(),
+        matricule: studentForm.matricule.trim() || null,
         date_of_birth: studentForm.date_of_birth || null,
         place_of_birth: studentForm.place_of_birth.trim() || null,
         class_id: studentForm.class_id || null,
@@ -152,7 +186,7 @@ export default function DirectorStudentsTab({
       queryClient.invalidateQueries({ queryKey: ['director-analytics'] });
       setCreateOpen(false);
       setSelectedStudentId(created.id);
-      setStudentForm({ full_name: '', date_of_birth: '', place_of_birth: '', class_id: '' });
+      setStudentForm({ full_name: '', matricule: '', date_of_birth: '', place_of_birth: '', class_id: '' });
       addToast(t('director.toast.studentCreated', { name: created.full_name }), 'success');
     },
     onError: (error) => addToast(getApiErrorMessage(error), 'error'),
@@ -162,6 +196,7 @@ export default function DirectorStudentsTab({
     mutationFn: async (studentId: string) => {
       const res = await api.patch<Student>(`/admin/students/${studentId}`, {
         full_name: studentForm.full_name.trim(),
+        matricule: studentForm.matricule.trim() || null,
         date_of_birth: studentForm.date_of_birth || null,
         place_of_birth: studentForm.place_of_birth.trim() || null,
       });
@@ -236,6 +271,11 @@ export default function DirectorStudentsTab({
   const handleStudentImport = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) importStudentsMutation.mutate(file);
+  };
+
+  const handleMinistrySheetImport = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) importMinistrySheetMutation.mutate(file);
   };
 
   const parentLinkLabel = (label?: string | null) => {
@@ -314,11 +354,18 @@ export default function DirectorStudentsTab({
                 accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 onChange={handleStudentImport}
               />
+              <input
+                ref={ministrySheetInputRef}
+                type="file"
+                className="sr-only"
+                accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                onChange={handleMinistrySheetImport}
+              />
               <button
                 type="button"
                 className="btn btn-primary btn-compact"
                 onClick={() => {
-                  setStudentForm({ full_name: '', date_of_birth: '', place_of_birth: '', class_id: '' });
+                  setStudentForm({ full_name: '', matricule: '', date_of_birth: '', place_of_birth: '', class_id: '' });
                   setCreateOpen(true);
                 }}
               >
@@ -353,6 +400,15 @@ export default function DirectorStudentsTab({
               >
                 {importStudentsMutation.isPending ? <Loader2 size={15} className="spin-icon" /> : <FileUp size={15} />}
                 {t('director.students.importCsv')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-compact"
+                onClick={() => ministrySheetInputRef.current?.click()}
+                disabled={importMinistrySheetMutation.isPending}
+              >
+                {importMinistrySheetMutation.isPending ? <Loader2 size={15} className="spin-icon" /> : <FileUp size={15} />}
+                {t('director.students.importMinistrySheet')}
               </button>
             </div>
           </div>
@@ -411,7 +467,10 @@ export default function DirectorStudentsTab({
                       </button>
                       <div className="table-cell-muted">{formatDate(student.created_at, locale)}</div>
                     </td>
-                    <td>{student.student_id || '-'}</td>
+                    <td>
+                      <div>{student.student_id || '-'}</div>
+                      {student.matricule && <div className="table-cell-muted">{student.matricule}</div>}
+                    </td>
                     <td>
                       <span className="token-inline">{student.linking_pin || '-'}</span>
                     </td>
@@ -501,6 +560,7 @@ export default function DirectorStudentsTab({
               <div>
                 <strong>{selectedStudent.full_name}</strong>
                 <span>{selectedStudent.student_id || t('director.parentLink.undefinedId')}</span>
+                {selectedStudent.matricule && <span>{t('director.students.matricule')}: {selectedStudent.matricule}</span>}
                 {(selectedStudent.date_of_birth || selectedStudent.place_of_birth) && (
                   <span>
                     {[selectedStudent.date_of_birth ? formatDate(selectedStudent.date_of_birth, locale) : '', selectedStudent.place_of_birth]
@@ -521,6 +581,7 @@ export default function DirectorStudentsTab({
               onClick={() => {
                 setStudentForm({
                   full_name: selectedStudent.full_name,
+                  matricule: selectedStudent.matricule || '',
                   date_of_birth: selectedStudent.date_of_birth || '',
                   place_of_birth: selectedStudent.place_of_birth || '',
                   class_id: '',
@@ -717,6 +778,16 @@ export default function DirectorStudentsTab({
                 value={studentForm.full_name}
                 onChange={(e) => setStudentForm((cur) => ({ ...cur, full_name: e.target.value }))}
                 required
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="student-matricule">{t('director.students.matricule')}</label>
+              <input
+                id="student-matricule"
+                className="form-input"
+                placeholder="1001116380138700"
+                value={studentForm.matricule}
+                onChange={(e) => setStudentForm((cur) => ({ ...cur, matricule: e.target.value }))}
               />
             </div>
             <div className="admin-form-grid">

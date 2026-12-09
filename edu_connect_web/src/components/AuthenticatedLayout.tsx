@@ -106,7 +106,7 @@ export default function AuthenticatedLayout() {
             <Menu size={20} />
           </button>
           <div className="mobile-topbar-brand">
-            <img src="/wasel-edu-logo.png" alt="" aria-hidden="true" />
+            <img src="/wasel-edu-mark.svg" alt="" aria-hidden="true" />
             <span>{t('common.appName')}</span>
           </div>
         </div>

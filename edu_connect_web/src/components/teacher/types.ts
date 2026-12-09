@@ -18,7 +18,9 @@ export interface ClassCourse {
   course_id: string;
   teacher_id: string;
   coefficient: number;
+  has_tp?: boolean;
   course_name?: string | null;
+  course_code?: string | null;
   teacher_name?: string | null;
 }
 
@@ -31,13 +33,14 @@ export interface Grade {
   subject: string;
   score: number;
   max_score: number;
-  grade_type?: 'controle' | 'devoir' | 'examen' | null;
+  grade_type?: 'controle' | 'tp' | 'devoir' | 'examen' | null;
   coefficient?: number;
   normalized_score?: number;
   is_approved: boolean;
   approved_at?: string | null;
   date: string;
   comment?: string | null;
+  guidance?: string | null;
 }
 
 export type HomeworkKind = 'homework' | 'assignment' | 'exam';

@@ -269,9 +269,44 @@ async def create_course(
     course = Course(
         name=payload.name,
         school_id=current_user.school_id,
+        code=(payload.code or "").strip() or None,
         coefficient=payload.coefficient,
+        has_tp=bool(payload.has_tp),
     )
     db.add(course)
+    await db.commit()
+    await db.refresh(course)
+    return course
+
+
+class CourseUpdate(BaseModel):
+    name: str | None = None
+    code: str | None = None
+    coefficient: float | None = None
+    has_tp: bool | None = None
+
+
+@router.patch("/courses/{course_id}", response_model=CourseOut)
+async def update_course(
+    course_id: str,
+    payload: CourseUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if current_user.role.value not in ["principal", "secretary"]:
+        raise HTTPException(status_code=403, detail="Only admins can manage courses")
+    course = await db.get(Course, course_id)
+    if not course or course.school_id != current_user.school_id:
+        raise HTTPException(status_code=404, detail="Course not found")
+    changes = payload.model_dump(exclude_unset=True)
+    if "name" in changes and changes["name"]:
+        course.name = changes["name"].strip()
+    if "code" in changes:
+        course.code = (changes["code"] or "").strip() or None
+    if "coefficient" in changes and changes["coefficient"] and changes["coefficient"] > 0:
+        course.coefficient = float(changes["coefficient"])
+    if "has_tp" in changes and changes["has_tp"] is not None:
+        course.has_tp = bool(changes["has_tp"])
     await db.commit()
     await db.refresh(course)
     return course

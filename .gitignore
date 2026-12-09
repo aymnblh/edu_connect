@@ -71,3 +71,20 @@ STAGING_PARITY_EVIDENCE.md
 # 6. Per-release Generated Artifacts
 RELEASE_MANIFEST.md
 DEMO_PRESENTATION_ACCOUNTS.md
+
+# 7. Security Scans, Root Env & Private Key Material
+strix_runs/
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p8
+*.pfx
+*.age
+**/key.properties
+*firebase*adminsdk*.json
+edu_connect/ios/ExportOptions.ci.plist
+*.db
+*.sqlite*

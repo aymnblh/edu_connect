@@ -50,6 +50,7 @@ class UserUpdate(BaseModel):
 class StudentCreate(BaseModel):
     full_name: str = Field(min_length=1, max_length=255)
     school_id: str | None = None
+    matricule: str | None = Field(default=None, max_length=32)
     date_of_birth: date | None = None
     place_of_birth: str | None = Field(default=None, max_length=120)
     class_id: str | None = Field(default=None, max_length=36)
@@ -57,6 +58,7 @@ class StudentCreate(BaseModel):
 
 class StudentUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=1, max_length=255)
+    matricule: str | None = Field(default=None, max_length=32)
     date_of_birth: date | None = None
     place_of_birth: str | None = Field(default=None, max_length=120)
 
@@ -65,6 +67,7 @@ class StudentOut(BaseModel):
     id: str
     school_id: str
     student_id: str | None = None
+    matricule: str | None = None
     full_name: str
     date_of_birth: date | None = None
     place_of_birth: str | None = None

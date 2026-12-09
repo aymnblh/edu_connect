@@ -95,7 +95,7 @@ export default function Landing() {
       <header className="landing-nav">
         <div className="landing-nav-inner">
           <Link to="/accueil" className="landing-brand">
-            <img src="/wasel-edu-logo.png" alt="" />
+            <img src="/wasel-edu-mark.svg" alt="" />
             <span>WaselEdu</span>
           </Link>
 
@@ -227,8 +227,15 @@ export default function Landing() {
             </div>
 
             <aside className="landing-hero-snapshot" aria-label={t('landing.hero.cardTitle')}>
-              <span className="landing-snapshot-kicker">{t('landing.hero.cardKicker')}</span>
-              <h2>{t('landing.hero.cardTitle')}</h2>
+              <div className="landing-snapshot-header">
+                <div className="landing-snapshot-emblem">
+                  <img src="/wasel-edu-logo.png" alt="WaselEdu" />
+                </div>
+                <div>
+                  <span className="landing-snapshot-kicker">{t('landing.hero.cardKicker')}</span>
+                  <h2>{t('landing.hero.cardTitle')}</h2>
+                </div>
+              </div>
               <div className="landing-snapshot-grid">
                 <div className="landing-snapshot-tile">
                   <strong>{t('landing.hero.m1Value')}</strong>
@@ -347,7 +354,7 @@ export default function Landing() {
         <div className="landing-footer-inner">
           <div className="landing-footer-brand">
             <div className="landing-brand" style={{ color: '#f7f4eb' }}>
-              <img src="/wasel-edu-logo.png" alt="" />
+              <img src="/wasel-edu-mark.svg" alt="" />
               <span>WaselEdu</span>
             </div>
             <p>{t('landing.footer.tagline')}</p>

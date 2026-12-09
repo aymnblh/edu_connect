@@ -24,6 +24,7 @@ export interface ReportCardData {
   student_id: string;
   student_name: string;
   student_number?: string | null;
+  matricule?: string | null;
   subjects: ReportCardSubject[];
   overall_average: number | null;
   rank: number | null;
@@ -31,6 +32,9 @@ export interface ReportCardData {
   class_average: number | null;
   attendance: { absences: number; justified_absences: number; lates: number };
   mention?: 'felicitations' | 'encouragements' | 'tableau_honneur' | null;
+  appreciation?: string | null;
+  council_decision?: string | null;
+  source?: string | null;
   verify_code?: string | null;
 }
 
@@ -157,10 +161,18 @@ export default function ReportCardView({
             </strong>
           </div>
         </div>
-        {data.mention && (
+        {(data.mention || data.appreciation || data.council_decision) && (
           <div className="report-card-mention">
             <Award size={18} aria-hidden="true" />
-            <strong>{t(`reportCards.mention.${data.mention}`)}</strong>
+            <strong>
+              {[
+                data.mention ? t(`reportCards.mention.${data.mention}`) : '',
+                data.appreciation || '',
+                data.council_decision || '',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </strong>
           </div>
         )}
         <footer className="report-card-footer">

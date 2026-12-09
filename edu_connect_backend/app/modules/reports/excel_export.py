@@ -10,7 +10,8 @@ from typing import Iterable, Literal
 
 import xlsxwriter
 
-from app.modules.academics.averages import grade_score_on_twenty
+from app.core.export_safety import csv_safe_cell
+from app.modules.academics.averages import grade_score_on_twenty, module_average_from_grades
 from app.modules.reports.compute import AttendanceRow, CourseRow, competition_ranks, mention_for
 
 Lang = Literal["fr", "ar", "en"]
@@ -96,6 +97,7 @@ _LABELS: dict[str, dict[str, str]] = {
         "col_index": "الرقم",
         "col_subject": "المواد (والأساتذة)",
         "col_cc": "المراقبة المستمرة / 20",
+        "col_tp": "الأعمال التطبيقية / 20",
         "col_devoir": "الفرض / 20",
         "col_total_cc": "المجموع / 40",
         "col_exam": "الاختبار / 20",
@@ -143,6 +145,7 @@ _LABELS: dict[str, dict[str, str]] = {
         "col_index": "N°",
         "col_subject": "Matières (et Enseignants)",
         "col_cc": "Contrôle continu /20",
+        "col_tp": "TP / Oral /20",
         "col_devoir": "Devoir /20",
         "col_total_cc": "Total contrôles /40",
         "col_exam": "Examen /20",
@@ -190,6 +193,7 @@ _LABELS: dict[str, dict[str, str]] = {
         "col_index": "#",
         "col_subject": "Subjects (and Teachers)",
         "col_cc": "Continuous /20",
+        "col_tp": "Lab / Oral /20",
         "col_devoir": "Assignment /20",
         "col_total_cc": "Subtotal /40",
         "col_exam": "Exam /20",
@@ -344,10 +348,11 @@ def _format_birth_info(dob: date | None, pob: str | None, lang: Lang) -> str:
     return dob_str or pob_str or "—"
 
 
-def _classify_module_grades(module_grades: list) -> tuple[float | None, float | None, float | None, str]:
-    """Return (controle_avg, devoir_avg, exam_avg, joined_comments) all normalized on /20."""
+def _classify_module_grades(module_grades: list) -> tuple[float | None, float | None, float | None, float | None, str]:
+    """Return (controle_avg, tp_avg, devoir_avg, exam_avg, joined_comments) all normalized on /20."""
     ordered = sorted(module_grades, key=lambda g: getattr(g, "date", datetime.min))
     controls: list[float] = []
+    tps: list[float] = []
     devoirs: list[float] = []
     exams: list[float] = []
     untyped_regular: list[float] = []
@@ -361,6 +366,8 @@ def _classify_module_grades(module_grades: list) -> tuple[float | None, float | 
         gtype = getattr(g, "grade_type", None)
         if gtype == "controle":
             controls.append(score_20)
+        elif gtype == "tp":
+            tps.append(score_20)
         elif gtype == "devoir":
             devoirs.append(score_20)
         elif gtype == "examen":
@@ -381,10 +388,11 @@ def _classify_module_grades(module_grades: list) -> tuple[float | None, float | 
             controls.append(score_20)
 
     cc_val = round(sum(controls) / len(controls), 2) if controls else None
+    tp_val = round(sum(tps) / len(tps), 2) if tps else None
     dev_val = round(sum(devoirs) / len(devoirs), 2) if devoirs else None
     ex_val = round(sum(exams) / len(exams), 2) if exams else None
     obs = " | ".join(dict.fromkeys(comments))
-    return cc_val, dev_val, ex_val, obs
+    return cc_val, tp_val, dev_val, ex_val, obs
 
 
 def build_grades_excel(
@@ -445,8 +453,8 @@ def build_grades_excel(
         c_sum = 0.0
         for key in module_keys:
             mgrades = grouped_grades[sid].get(key, [])
-            if mgrades:
-                avg = sum(grade_score_on_twenty(g) for g in mgrades) / len(mgrades)
+            avg = module_average_from_grades(mgrades)
+            if avg is not None:
                 st_sub[key] = round(avg, 2)
                 coef = modules[key]["coefficient"]
                 w_sum += st_sub[key] * coef
@@ -474,7 +482,7 @@ def build_grades_excel(
             counts["lates"] += 1
 
     output = io.BytesIO()
-    workbook = xlsxwriter.Workbook(output, {"in_memory": True})
+    workbook = xlsxwriter.Workbook(output, {"in_memory": True, "strings_to_formulas": False})
 
     # Shared Formats
     font_name = "Arial"
@@ -571,13 +579,13 @@ def build_grades_excel(
 
         mid_start = max(2, last_col // 3)
         mid_end = max(mid_start + 1, (2 * last_col) // 3)
-        summary.merge_range(1, 0, 1, mid_start - 1, ministry, f_header_box)
-        summary.merge_range(1, mid_start, 1, mid_end, f"{lbl['summary_title']} — {semester_label}", f_header_title)
-        summary.merge_range(1, mid_end + 1, 1, last_col, directorate_line, f_header_box)
+        summary.merge_range(1, 0, 1, mid_start - 1, csv_safe_cell(ministry), f_header_box)
+        summary.merge_range(1, mid_start, 1, mid_end, csv_safe_cell(f"{lbl['summary_title']} — {semester_label}"), f_header_title)
+        summary.merge_range(1, mid_end + 1, 1, last_col, csv_safe_cell(directorate_line), f_header_box)
 
-        summary.merge_range(2, 0, 2, mid_start - 1, school_line, f_meta_box)
-        summary.merge_range(2, mid_start, 2, mid_end, f"{lbl['class_label']} : {class_name}", f_meta_box)
-        summary.merge_range(2, mid_end + 1, 2, last_col, f"{lbl['academic_year']} : {academic_year}", f_meta_box)
+        summary.merge_range(2, 0, 2, mid_start - 1, csv_safe_cell(school_line), f_meta_box)
+        summary.merge_range(2, mid_start, 2, mid_end, csv_safe_cell(f"{lbl['class_label']} : {class_name}"), f_meta_box)
+        summary.merge_range(2, mid_end + 1, 2, last_col, csv_safe_cell(f"{lbl['academic_year']} : {academic_year}"), f_meta_box)
 
         # Table headers (rows 4 and 5)
         h_row = 4
@@ -592,7 +600,7 @@ def build_grades_excel(
 
         for offset, key in enumerate(module_keys):
             col = 4 + offset
-            summary.write(h_row, col, _localize_subject(modules[key]["subject"], lang), f_th)
+            summary.write_string(h_row, col, csv_safe_cell(_localize_subject(modules[key]["subject"], lang)), f_th)
             summary.write_number(c_row, col, modules[key]["coefficient"], f_th_sub)
             summary.set_column(col, col, 12)
 
@@ -617,9 +625,9 @@ def build_grades_excel(
             sid = st["id"]
             summary.set_row(r, 20)
             summary.write_number(r, 0, idx + 1, f_int)
-            summary.write(r, 1, st["full_name"], f_subject)
-            summary.write(r, 2, st.get("student_number") or "—", f_text_center)
-            summary.write(r, 3, st["date_of_birth"].strftime("%d/%m/%Y") if st.get("date_of_birth") else "—", f_text_center)
+            summary.write_string(r, 1, csv_safe_cell(st["full_name"]), f_subject)
+            summary.write_string(r, 2, csv_safe_cell(st.get("student_number") or "—"), f_text_center)
+            summary.write_string(r, 3, st["date_of_birth"].strftime("%d/%m/%Y") if st.get("date_of_birth") else "—", f_text_center)
 
             for offset, key in enumerate(module_keys):
                 col = 4 + offset
@@ -675,6 +683,8 @@ def build_grades_excel(
                 summary.write(sr, col, "", f_total_label)
 
     # ── 2. Individual Student Transcript Sheets ──────────────────────────────
+    has_any_tp = any(getattr(g, "grade_type", None) == "tp" for g in grades)
+
     students_to_render = (
         [st for st in student_list if st["id"] == target_student_id]
         if target_student_id is not None
@@ -692,8 +702,13 @@ def build_grades_excel(
         ws.fit_to_pages(1, 1)
         ws.hide_gridlines(2)
 
-        # Column widths A..I (9 columns)
-        col_widths = [26, 13, 12, 13, 12, 13, 10, 14, 28]
+        # Column widths: A..I (9 cols) without TP, A..J (10 cols) with TP
+        col_widths = (
+            [26, 12, 12, 12, 13, 12, 13, 10, 14, 28]
+            if has_any_tp
+            else [26, 13, 12, 13, 12, 13, 10, 14, 28]
+        )
+        last_col = len(col_widths) - 1
         for c_idx, width in enumerate(col_widths):
             ws.set_column(c_idx, c_idx, width)
 
@@ -702,19 +717,19 @@ def build_grades_excel(
         ws.set_row(1, 30)
         ws.set_row(2, 28)
         ws.set_row(3, 26)
-        ws.merge_range("A1:I1", lbl["republic"], f_republic)
-        ws.merge_range("A2:C2", ministry, f_header_box)
-        ws.merge_range("D2:F2", f"{lbl['sheet_title']} : {semester_label}", f_header_title)
-        ws.merge_range("G2:I2", directorate_line, f_header_box)
+        ws.merge_range(0, 0, 0, last_col, lbl["republic"], f_republic)
+        ws.merge_range(1, 0, 1, 2, csv_safe_cell(ministry), f_header_box)
+        ws.merge_range(1, 3, 1, 5 + (1 if has_any_tp else 0), csv_safe_cell(f"{lbl['sheet_title']} : {semester_label}"), f_header_title)
+        ws.merge_range(1, 6 + (1 if has_any_tp else 0), 1, last_col, csv_safe_cell(directorate_line), f_header_box)
 
-        ws.merge_range("A3:C3", school_line, f_meta_box)
-        ws.merge_range("D3:F3", f"{lbl['academic_year']} : {academic_year}", f_meta_box)
-        ws.merge_range("G3:I3", f"{lbl['student_number']} : {st.get('student_number') or '—'}", f_meta_box)
+        ws.merge_range(2, 0, 2, 2, csv_safe_cell(school_line), f_meta_box)
+        ws.merge_range(2, 3, 2, 5 + (1 if has_any_tp else 0), csv_safe_cell(f"{lbl['academic_year']} : {academic_year}"), f_meta_box)
+        ws.merge_range(2, 6 + (1 if has_any_tp else 0), 2, last_col, csv_safe_cell(f"{lbl['student_number']} : {st.get('student_number') or '—'}"), f_meta_box)
 
         birth_str = _format_birth_info(st.get("date_of_birth"), st.get("place_of_birth"), lang)
-        ws.merge_range("A4:C4", f"{lbl['student_name']} : {st['full_name']}", f_meta_box)
-        ws.merge_range("D4:F4", f"{lbl['birth_info']} : {birth_str}", f_meta_box)
-        ws.merge_range("G4:I4", f"{lbl['class_label']} : {class_name}", f_meta_box)
+        ws.merge_range(3, 0, 3, 2, csv_safe_cell(f"{lbl['student_name']} : {st['full_name']}"), f_meta_box)
+        ws.merge_range(3, 3, 3, 5 + (1 if has_any_tp else 0), csv_safe_cell(f"{lbl['birth_info']} : {birth_str}"), f_meta_box)
+        ws.merge_range(3, 6 + (1 if has_any_tp else 0), 3, last_col, csv_safe_cell(f"{lbl['class_label']} : {class_name}"), f_meta_box)
 
         if logo_decoded:
             logo_bytes, ext = logo_decoded
@@ -726,9 +741,10 @@ def build_grades_excel(
 
         # Table header (row 5)
         ws.set_row(5, 34)
-        headers = [
-            lbl["col_subject"],
-            lbl["col_cc"],
+        headers = [lbl["col_subject"], lbl["col_cc"]]
+        if has_any_tp:
+            headers.append(lbl["col_tp"])
+        headers.extend([
             lbl["col_devoir"],
             lbl["col_total_cc"],
             lbl["col_exam"],
@@ -736,9 +752,22 @@ def build_grades_excel(
             lbl["col_coef"],
             lbl["col_weighted"],
             lbl["col_obs"],
-        ]
+        ])
         for c_idx, h_text in enumerate(headers):
             ws.write(5, c_idx, h_text, f_th)
+
+        col_off = 1 if has_any_tp else 0
+        dev_col = 2 + col_off
+        sub_col = 3 + col_off
+        exam_col = 4 + col_off
+        avg_col = 5 + col_off
+        coef_col = 6 + col_off
+        weighted_col = 7 + col_off
+        obs_col = 8 + col_off
+        avg_col_name = xlsxwriter.utility.xl_col_to_name(avg_col)
+        coef_col_name = xlsxwriter.utility.xl_col_to_name(coef_col)
+        weighted_col_name = xlsxwriter.utility.xl_col_to_name(weighted_col)
+        dev_col_name = xlsxwriter.utility.xl_col_to_name(dev_col)
 
         first_mod_row = 6
         for m_offset, key in enumerate(module_keys):
@@ -749,49 +778,55 @@ def build_grades_excel(
             if mod["teacher"]:
                 subject_label = f"{subject_label}\n({mod['teacher']})"
 
-            cc_val, dev_val, ex_val, obs = _classify_module_grades(grouped_grades[sid].get(key, []))
+            cc_val, tp_val, dev_val, ex_val, obs = _classify_module_grades(grouped_grades[sid].get(key, []))
             avg_val = subject_avgs[sid][key]
             coef_val = mod["coefficient"]
             row_num = r + 1
 
-            ws.write(r, 0, subject_label, f_subject)
+            ws.write_string(r, 0, csv_safe_cell(subject_label), f_subject)
             if cc_val is not None:
                 ws.write_number(r, 1, cc_val, f_num)
             else:
                 ws.write(r, 1, "", f_num)
+            if has_any_tp:
+                if tp_val is not None:
+                    ws.write_number(r, 2, tp_val, f_num)
+                else:
+                    ws.write(r, 2, "", f_num)
             if dev_val is not None:
-                ws.write_number(r, 2, dev_val, f_num)
+                ws.write_number(r, dev_col, dev_val, f_num)
             else:
-                ws.write(r, 2, "", f_num)
+                ws.write(r, dev_col, "", f_num)
 
-            # Col D: Total CC + Devoir /40 formula
+            # Subtotal CC (+ TP) + Devoir
+            cc_parts = [v for v in (cc_val, tp_val if has_any_tp else None, dev_val) if v is not None]
             ws.write_formula(
                 r,
-                3,
-                f'=IF(COUNT(B{row_num}:C{row_num})=0,"",SUM(B{row_num}:C{row_num}))',
+                sub_col,
+                f'=IF(COUNT(B{row_num}:{dev_col_name}{row_num})=0,"",SUM(B{row_num}:{dev_col_name}{row_num}))',
                 f_num,
-                value=(cc_val or 0) + (dev_val or 0) if (cc_val is not None or dev_val is not None) else "",
+                value=sum(cc_parts) if cc_parts else "",
             )
 
             if ex_val is not None:
-                ws.write_number(r, 4, ex_val, f_num)
+                ws.write_number(r, exam_col, ex_val, f_num)
             else:
-                ws.write(r, 4, "", f_num)
+                ws.write(r, exam_col, "", f_num)
 
             if avg_val is not None:
-                ws.write_number(r, 5, avg_val, f_num_bold)
+                ws.write_number(r, avg_col, avg_val, f_num_bold)
             else:
-                ws.write(r, 5, "", f_num_bold)
+                ws.write(r, avg_col, "", f_num_bold)
 
-            ws.write_number(r, 6, coef_val, f_coef)
+            ws.write_number(r, coef_col, coef_val, f_coef)
             ws.write_formula(
                 r,
-                7,
-                f'=IF(ISNUMBER(F{row_num}),ROUND(F{row_num}*G{row_num},2),"")',
+                weighted_col,
+                f'=IF(ISNUMBER({avg_col_name}{row_num}),ROUND({avg_col_name}{row_num}*{coef_col_name}{row_num},2),"")',
                 f_num_bold,
                 value=round(avg_val * coef_val, 2) if avg_val is not None else "",
             )
-            ws.write(r, 8, obs, f_text)
+            ws.write_string(r, obs_col, csv_safe_cell(obs), f_text)
 
         last_mod_row = first_mod_row + max(len(module_keys) - 1, 0)
         tot_row = (first_mod_row + len(module_keys)) if module_keys else first_mod_row
@@ -805,19 +840,19 @@ def build_grades_excel(
             lates=att["lates"],
         )
         ws.merge_range(tot_row, 0, tot_row, 2, abs_text, f_meta_box)
-        ws.merge_range(tot_row, 3, tot_row, 5, lbl["general_total"], f_total_label)
+        ws.merge_range(tot_row, 3, tot_row, avg_col, lbl["general_total"], f_total_label)
         if module_keys:
             ws.write_formula(
                 tot_row,
-                6,
-                f'=SUMIFS(G{first_mod_row + 1}:G{last_mod_row + 1},F{first_mod_row + 1}:F{last_mod_row + 1},">=0")',
+                coef_col,
+                f'=SUMIFS({coef_col_name}{first_mod_row + 1}:{coef_col_name}{last_mod_row + 1},{avg_col_name}{first_mod_row + 1}:{avg_col_name}{last_mod_row + 1},">=0")',
                 f_total_num,
                 value=sum(modules[k]["coefficient"] for k in module_keys if subject_avgs[sid][k] is not None),
             )
             ws.write_formula(
                 tot_row,
-                7,
-                f"=SUM(H{first_mod_row + 1}:H{last_mod_row + 1})",
+                weighted_col,
+                f"=SUM({weighted_col_name}{first_mod_row + 1}:{weighted_col_name}{last_mod_row + 1})",
                 f_total_num,
                 value=round(
                     sum((subject_avgs[sid][k] or 0) * modules[k]["coefficient"] for k in module_keys if subject_avgs[sid][k] is not None),
@@ -825,11 +860,11 @@ def build_grades_excel(
                 ),
             )
         else:
-            ws.write_number(tot_row, 6, 0, f_total_num)
-            ws.write_number(tot_row, 7, 0, f_total_num)
+            ws.write_number(tot_row, coef_col, 0, f_total_num)
+            ws.write_number(tot_row, weighted_col, 0, f_total_num)
 
         ov = overall_avgs[sid]
-        ws.write(tot_row, 8, f"{lbl['term_average']} : {ov:.2f}" if ov is not None else f"{lbl['term_average']} : —", f_total_label)
+        ws.write(tot_row, obs_col, f"{lbl['term_average']} : {ov:.2f}" if ov is not None else f"{lbl['term_average']} : —", f_total_label)
 
         # Average / Rank / Council / Mention rows
         r_avg = tot_row + 1
@@ -846,35 +881,35 @@ def build_grades_excel(
             r_avg,
             3,
             r_avg,
-            5,
+            avg_col,
             f"{lbl['class_average']} : {class_overall_avg:.2f}" if class_overall_avg is not None else f"{lbl['class_average']} : —",
             f_meta_box,
         )
-        ws.merge_range(r_avg, 6, r_avg, 7, lbl["term_average"], f_total_label)
+        ws.merge_range(r_avg, coef_col, r_avg, weighted_col, lbl["term_average"], f_total_label)
         ws.write_formula(
             r_avg,
-            8,
-            f'=IF(G{tot_row + 1}>0,ROUND(H{tot_row + 1}/G{tot_row + 1},2),"")',
+            obs_col,
+            f'=IF({coef_col_name}{tot_row + 1}>0,ROUND({weighted_col_name}{tot_row + 1}/{coef_col_name}{tot_row + 1},2),"")',
             f_total_num,
             value=ov if ov is not None else "",
         )
 
         mention_key = mention_for(ov, mention_thresholds)
         appreciation = _appreciation_for_avg(ov, mention_key, lang)
-        ws.merge_range(r_notes, 0, r_notes, 8, f"{lbl['general_notes']} : {appreciation}", f_meta_box)
-        ws.merge_range(r_council, 0, r_council, 8, f"{lbl['council_decision']} : ", f_meta_box)
-        ws.merge_range(r_sanctions, 0, r_sanctions, 8, f"{lbl['awards_sanctions']} : ", f_meta_box)
+        ws.merge_range(r_notes, 0, r_notes, last_col, f"{lbl['general_notes']} : {appreciation}", f_meta_box)
+        ws.merge_range(r_council, 0, r_council, last_col, f"{lbl['council_decision']} : ", f_meta_box)
+        ws.merge_range(r_sanctions, 0, r_sanctions, last_col, f"{lbl['awards_sanctions']} : ", f_meta_box)
 
         # Signature & footer
         r_sign = r_sanctions + 2
         r_copy = r_sign + 2
         ws.set_row(r_sign, 20)
-        ws.merge_range(r_sign, 0, r_sign, 3, lbl["issued_at"].format(city=city, date=today_str), f_footer)
+        ws.merge_range(r_sign, 0, r_sign, 3, csv_safe_cell(lbl["issued_at"].format(city=city, date=today_str)), f_footer)
         sign_line = lbl["director_sign"].format(title=director_title)
         if director_name:
             sign_line = f"{sign_line} — {director_name}"
-        ws.merge_range(r_sign, 5, r_sign, 8, sign_line, f_footer)
-        ws.merge_range(r_copy, 0, r_copy, 8, lbl["single_copy_note"], f_note)
+        ws.merge_range(r_sign, 5 + col_off, r_sign, last_col, csv_safe_cell(sign_line), f_footer)
+        ws.merge_range(r_copy, 0, r_copy, last_col, lbl["single_copy_note"], f_note)
 
     workbook.close()
     return output.getvalue()

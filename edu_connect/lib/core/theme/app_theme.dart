@@ -42,21 +42,21 @@ class AppColors extends ThemeExtension<AppColors> {
 
   static const light = AppColors(
     cardBg: Color(0xFFFFFFFF),
-    cardBorder: Color(0xFFE2E8F0),
-    subtitleText: Color(0xFF5B6B7F),
-    glassSurface: Color(0xFFF8FAFC),
-    tealAccent: Color(0xFF0D9488),
-    tealLight: Color(0xFFE6F7F5),
-    tealDark: Color(0xFF0F766E),
-    successGreen: Color(0xFF10B981),
-    dangerRed: Color(0xFFF43F5E),
-    warningAmber: Color(0xFFF59E0B),
-    mutedText: Color(0xFF64748B),
+    cardBorder: Color(0xFFE2E8EE),
+    subtitleText: Color(0xFF5A6D82),
+    glassSurface: Color(0xFFF8FAF9),
+    tealAccent: Color(0xFF0E8A9E),
+    tealLight: Color(0xFFE8F6F8),
+    tealDark: Color(0xFF0A6C7D),
+    successGreen: Color(0xFF74B83F),
+    dangerRed: Color(0xFFD94848),
+    warningAmber: Color(0xFFF2B830),
+    mutedText: Color(0xFF5A6D82),
     inputBg: Color(0xFFFFFFFF),
-    inputBorder: Color(0xFFE2E8F0),
-    dividerColor: Color(0xFFE2E8F0),
-    shimmerBase: Color(0xFFE2E8F0),
-    shimmerHighlight: Color(0xFFF8FAFC),
+    inputBorder: Color(0xFFE2E8EE),
+    dividerColor: Color(0xFFE2E8EE),
+    shimmerBase: Color(0xFFE2E8EE),
+    shimmerHighlight: Color(0xFFF8FAF9),
   );
 
   static const dark = AppColors(
@@ -147,23 +147,23 @@ extension AppThemeContext on BuildContext {
 }
 
 class AppTheme {
-  // ── Light Design Tokens ──────────────────────────────────────────────────
-  static const _primary = Color(0xFF0D9488);
-  static const _primaryDark = Color(0xFF0F766E);
-  static const _primaryLight = Color(0xFFE6F7F5);
+  // ── Light Design Tokens (Synced with edu_connect_web/src/styles/tokens.css) ──
+  static const _primary = Color(0xFF0E8A9E);
+  static const _primaryDark = Color(0xFF0A6C7D);
+  static const _primaryLight = Color(0xFFE8F6F8);
   static const _onPrimary = Colors.white;
-  static const _accent = Color(0xFFF97316);
-  static const _success = Color(0xFF10B981);
-  static const _warning = Color(0xFFF59E0B);
-  static const _error = Color(0xFFF43F5E);
+  static const _accent = Color(0xFFF08344);
+  static const _success = Color(0xFF74B83F);
+  static const _warning = Color(0xFFF2B830);
+  static const _error = Color(0xFFD94848);
   static const _surface = Color(0xFFFFFFFF);
-  static const _scaffoldBg = Color(0xFFF4F7FB);
-  static const _surfaceSoft = Color(0xFFF8FAFC);
-  static const _textPrimary = Color(0xFF0F172A);
-  static const _textSecondary = Color(0xFF5B6B7F);
-  static const _border = Color(0xFFE2E8F0);
+  static const _scaffoldBg = Color(0xFFF8FAF9);
+  static const _surfaceSoft = Color(0xFFF1F5F6);
+  static const _textPrimary = Color(0xFF1D354D);
+  static const _textSecondary = Color(0xFF5A6D82);
+  static const _border = Color(0xFFE2E8EE);
   static const _inputFill = Color(0xFFFFFFFF);
-  static const _shadow = Color(0x120F172A);
+  static const _shadow = Color(0x121D354D);
 
   // ── Dark Design Tokens ──────────────────────────────────────────────────
   static const _primaryDarkTheme = Color(0xFF2DD4BF);

@@ -12,7 +12,15 @@ function triggerBlobDownload(blob: Blob, filename: string) {
 function filenameFromDisposition(disposition: string | undefined, fallback: string): string {
   if (!disposition) return fallback;
   const match = disposition.match(/filename\*?=(?:UTF-8'')?["']?([^"';]+)["']?/i);
-  return match?.[1] ? decodeURIComponent(match[1]) : fallback;
+  if (!match?.[1]) return fallback;
+  let decoded = match[1];
+  try {
+    decoded = decodeURIComponent(match[1]);
+  } catch {
+    decoded = match[1];
+  }
+  const sanitized = decoded.replace(/[/\\:\r\n\0]+/g, '_').trim();
+  return sanitized || fallback;
 }
 
 /** Excel-ready CSV or .xlsx template of the columns the student import understands. */
@@ -43,6 +51,49 @@ export async function downloadReportCardExcel(options: {
     responseType: 'blob',
   });
   const fallback = options.fallbackFilename || (options.studentId ? 'releve_eleve.xlsx' : 'releve_classe.xlsx');
+  const disposition = res.headers?.['content-disposition'] as string | undefined;
+  triggerBlobDownload(res.data as Blob, filenameFromDisposition(disposition, fallback));
+}
+
+/** Download Ministry "وثيقة حجز النقاط" Excel (.xlsx) or CSV (.csv) for a class/course. */
+export async function downloadMinistryGradesExport(options: {
+  classId: string;
+  courseId?: string;
+  semesterId?: string;
+  format?: 'xlsx' | 'csv';
+}) {
+  const format = options.format ?? 'xlsx';
+  const res = await api.get(`/classes/${encodeURIComponent(options.classId)}/grades/export-ministry`, {
+    params: {
+      ...(options.courseId ? { course_id: options.courseId } : {}),
+      ...(options.semesterId ? { semester_id: options.semesterId } : {}),
+      format,
+    },
+    responseType: 'blob',
+  });
+  const fallback = `ministry_notes_${options.classId}.${format}`;
+  const disposition = res.headers?.['content-disposition'] as string | undefined;
+  triggerBlobDownload(res.data as Blob, filenameFromDisposition(disposition, fallback));
+}
+
+/** Admin download of Ministry "وثيقة حجز النقاط" across one or more classes. */
+export async function downloadAdminMinistryExport(options: {
+  classIds: string[];
+  semesterId: string;
+  courseId?: string;
+  format?: 'xlsx' | 'csv';
+}) {
+  const format = options.format ?? 'xlsx';
+  const res = await api.get('/report-cards/export-ministry', {
+    params: {
+      class_ids: options.classIds.join(','),
+      semester_id: options.semesterId,
+      ...(options.courseId ? { course_id: options.courseId } : {}),
+      format,
+    },
+    responseType: 'blob',
+  });
+  const fallback = `ministry_notes.${format}`;
   const disposition = res.headers?.['content-disposition'] as string | undefined;
   triggerBlobDownload(res.data as Blob, filenameFromDisposition(disposition, fallback));
 }

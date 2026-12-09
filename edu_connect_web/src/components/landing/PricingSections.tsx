@@ -53,7 +53,6 @@ const FAQ_ITEMS = [
   { key: 'faq2', qKey: 'pricing.faq.q2', aKey: 'pricing.faq.a2' },
   { key: 'faq3', qKey: 'pricing.faq.q3', aKey: 'pricing.faq.a3' },
   { key: 'faq4', qKey: 'pricing.faq.q4', aKey: 'pricing.faq.a4' },
-  { key: 'faq5', qKey: 'pricing.faq.q5', aKey: 'pricing.faq.a5' },
 ] as const;
 
 /** Role-based value pillars for school decision makers. */

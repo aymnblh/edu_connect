@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileSpreadsheet, Loader2, NotebookText, Pencil, Trash2 } from 'lucide-react';
 import { api } from '../../lib/api';
-import { downloadReportCardExcel } from '../../lib/downloads';
+import { downloadMinistryGradesExport, downloadReportCardExcel } from '../../lib/downloads';
 import { formatShortDate, getApiErrorMessage } from '../../lib/formatters';
 import { useLocale } from '../../lib/i18n';
 import { useConfirm } from '../confirmContextValue';
@@ -39,14 +39,16 @@ export default function TeacherGradesTab({
     studentId: '',
     courseId: '',
     subject: '',
-    gradeType: 'controle' as 'controle' | 'devoir' | 'examen',
+    gradeType: 'controle' as 'controle' | 'tp' | 'devoir' | 'examen',
     score: '',
     maxScore: '20',
     comment: '',
+    guidance: '',
   });
   const [editingGrade, setEditingGrade] = useState<{ id: string; score: string; comment: string } | null>(null);
   const [exportSemesterId, setExportSemesterId] = useState('');
   const [isExporting, setIsExporting] = useState(false);
+  const [isExportingMinistry, setIsExportingMinistry] = useState(false);
 
   const semestersQuery = useQuery<SemesterSummary[]>({
     queryKey: ['teacher-semesters'],
@@ -116,10 +118,11 @@ export default function TeacherGradesTab({
         score,
         max_score: maxScore,
         comment: gradeForm.comment.trim() || null,
+        guidance: gradeForm.guidance.trim() || null,
       });
     },
     onSuccess: () => {
-      setGradeForm((current) => ({ ...current, score: '', comment: '' }));
+      setGradeForm((current) => ({ ...current, score: '', comment: '', guidance: '' }));
       void queryClient.invalidateQueries({ queryKey: ['teacher', 'grades', selectedClass.id] });
     },
   });
@@ -171,6 +174,22 @@ export default function TeacherGradesTab({
     }
   };
 
+  const handleExportMinistry = async (format: 'xlsx' | 'csv') => {
+    setIsExportingMinistry(true);
+    try {
+      await downloadMinistryGradesExport({
+        classId: selectedClass.id,
+        courseId: selectedCourse?.course_id,
+        semesterId: selectedSemesterId || undefined,
+        format,
+      });
+    } catch (error) {
+      addToast(getApiErrorMessage(error, t('reportCards.exportError')), 'error');
+    } finally {
+      setIsExportingMinistry(false);
+    }
+  };
+
   return (
     <div className="animate-fade-in dashboard-split dashboard-split--teacher-grades" role="tabpanel">
       <TeacherClassSelector classes={classes} selectedClass={selectedClass} onSelect={onSelectClass} />
@@ -205,6 +224,15 @@ export default function TeacherGradesTab({
                 </button>
               </>
             )}
+            <button
+              type="button"
+              className="btn btn-primary btn-compact"
+              disabled={isExportingMinistry}
+              onClick={() => void handleExportMinistry('xlsx')}
+            >
+              {isExportingMinistry ? <Loader2 size={14} className="spin-icon" /> : <FileSpreadsheet size={14} />}
+              {t('teacher.exportMinistryExcel')}
+            </button>
             <span className={`badge ${pendingGradesCount > 0 ? 'badge-warning' : 'badge-success'}`}>
               {t('teacher.gradePendingCount', { count: pendingGradesCount })}
             </span>
@@ -282,11 +310,12 @@ export default function TeacherGradesTab({
                 onChange={(event) =>
                   setGradeForm((current) => ({
                     ...current,
-                    gradeType: event.target.value as 'controle' | 'devoir' | 'examen',
+                    gradeType: event.target.value as 'controle' | 'tp' | 'devoir' | 'examen',
                   }))
                 }
               >
                 <option value="controle">{t('teacher.gradeType.controle')}</option>
+                <option value="tp">{t('teacher.gradeType.tp')}</option>
                 <option value="devoir">{t('teacher.gradeType.devoir')}</option>
                 <option value="examen">{t('teacher.gradeType.examen')}</option>
               </select>
@@ -338,6 +367,18 @@ export default function TeacherGradesTab({
                 onChange={(event) => setGradeForm((current) => ({ ...current, comment: event.target.value }))}
                 placeholder={t('teacher.gradeCommentPlaceholder')}
                 aria-describedby="grade-validation-hint"
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="grade-guidance">{t('teacher.gradeGuidance')}</label>
+              <input
+                id="grade-guidance"
+                type="text"
+                className="form-input"
+                value={gradeForm.guidance}
+                onChange={(event) => setGradeForm((current) => ({ ...current, guidance: event.target.value }))}
+                placeholder={t('teacher.gradeGuidancePlaceholder')}
               />
             </div>
 

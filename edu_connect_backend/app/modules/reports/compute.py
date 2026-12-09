@@ -3,7 +3,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from app.modules.academics.averages import grade_score_on_twenty
+from app.modules.academics.averages import grade_score_on_twenty, module_average_from_grades
 
 
 @dataclass(frozen=True)
@@ -102,7 +102,7 @@ def build_report_cards(
         modules[key] = {"subject": course.name, "coefficient": _coefficient(course.coefficient)}
         by_name[_norm(course.name)] = key
 
-    scores: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
+    grouped_grades: dict[str, dict[str, list]] = defaultdict(lambda: defaultdict(list))
     for grade in grades:
         key = f"course:{grade.course_id}" if grade.course_id else None
         if key not in modules:
@@ -112,11 +112,12 @@ def build_report_cards(
                 key,
                 {"subject": grade.subject or "-", "coefficient": _coefficient(coefficients.get(grade.id))},
             )
-        scores[grade.student_id][key].append(grade_score_on_twenty(grade))
+        grouped_grades[grade.student_id][key].append(grade)
 
     keys = sorted(modules, key=lambda k: _norm(modules[k]["subject"]))
     averages = {
-        student.id: {key: _mean(scores[student.id].get(key, [])) for key in keys} for student in students
+        student.id: {key: module_average_from_grades(grouped_grades[student.id].get(key, [])) for key in keys}
+        for student in students
     }
 
     overall: dict[str, float | None] = {}
@@ -160,7 +161,7 @@ def build_report_cards(
                         "subject": modules[key]["subject"],
                         "coefficient": modules[key]["coefficient"],
                         "average": _round(averages[student.id][key]),
-                        "grades_count": len(scores[student.id].get(key, [])),
+                        "grades_count": len(grouped_grades[student.id].get(key, [])),
                         "class_average": _round(class_subject_avg[key]),
                     }
                     for key in keys

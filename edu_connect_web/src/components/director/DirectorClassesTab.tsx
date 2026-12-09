@@ -41,6 +41,8 @@ export default function DirectorClassesTab({
   const queryClient = useQueryClient();
   const [classForm, setClassForm] = useState({ name: '', subject: '' });
   const [courseName, setCourseName] = useState('');
+  const [courseCode, setCourseCode] = useState('');
+  const [courseHasTp, setCourseHasTp] = useState(false);
   const [selectedClassId, setSelectedClassId] = useState('');
   const [selectedCourseClassId, setSelectedCourseClassId] = useState('');
   const [assignmentForm, setAssignmentForm] = useState({ course_id: '', teacher_id: '', coefficient: '1' });
@@ -129,12 +131,18 @@ export default function DirectorClassesTab({
 
   const createCourseMutation = useMutation({
     mutationFn: async () => {
-      const res = await api.post('/admin/courses', { name: courseName });
+      const res = await api.post('/admin/courses', {
+        name: courseName,
+        code: courseCode.trim() || null,
+        has_tp: courseHasTp,
+      });
       return res.data as Course;
     },
     onSuccess: (course) => {
       queryClient.invalidateQueries({ queryKey: ['director-courses'] });
       setCourseName('');
+      setCourseCode('');
+      setCourseHasTp(false);
       setAssignmentForm((current) => ({
         ...current,
         course_id: course.id,
@@ -323,6 +331,24 @@ export default function DirectorClassesTab({
               required
             />
           </div>
+          <div className="form-group">
+            <label className="form-label" htmlFor="course-code">{t('director.classes.courseCode')}</label>
+            <input
+              id="course-code"
+              className="form-input"
+              value={courseCode}
+              onChange={(event) => setCourseCode(event.target.value)}
+              placeholder="09"
+            />
+          </div>
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={courseHasTp}
+              onChange={(event) => setCourseHasTp(event.target.checked)}
+            />
+            <span>{t('director.classes.courseHasTp')}</span>
+          </label>
           <button type="submit" className="btn btn-primary btn-full" disabled={createCourseMutation.isPending}>
             {createCourseMutation.isPending ? <Loader2 size={16} className="spin-icon" /> : <Plus size={16} />}
             {t('director.classes.add')}

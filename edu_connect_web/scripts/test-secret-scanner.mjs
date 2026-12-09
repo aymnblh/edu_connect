@@ -27,6 +27,8 @@ const DATABASE_URL = "postgresql://user:password@example.com/db";
 const HEALTH_DATA_KEY = "fernet-key-leak";
 const leaked = "-----BEGIN PRIVATE KEY-----";
 const jwt = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abc123456789xyz";
+const firebaseKey = "AIzaSyD-EXAMPLEKEY1234567890abcdef12345";
+const gh = "ghp_1234567890abcdefghij1234567890abcd";
 `,
     'utf8',
   );
@@ -36,6 +38,12 @@ const jwt = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abc123456789xyz";
   assert(findings.some((finding) => finding.includes('HEALTH_DATA_KEY')));
   assert(findings.some((finding) => finding.includes('private key material')));
   assert(findings.some((finding) => finding.includes('JWT-looking literal')));
+  assert(findings.some((finding) => finding.includes('Google/Firebase API key literal')));
+  assert(findings.some((finding) => finding.includes('GitHub token literal')));
+  // Raw secret values must be redacted from CI log output.
+  assert(findings.every((finding) => !finding.includes('eyJhbGciOiJSUzI1NiJ9')));
+  assert(findings.every((finding) => !finding.includes('AIzaSyD-EXAMPLEKEY')));
+  assert(findings.every((finding) => !finding.includes('ghp_1234567890')));
   console.log('secret scanner logic passed');
 } finally {
   await rm(root, { recursive: true, force: true });

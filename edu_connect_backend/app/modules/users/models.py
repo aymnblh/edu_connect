@@ -73,6 +73,7 @@ class Student(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     school_id: Mapped[str] = mapped_column(String(36), ForeignKey("schools.id", ondelete="CASCADE"), nullable=False)
     student_id: Mapped[str] = mapped_column(String(20), unique=True, index=True, nullable=True) # e.g. "2026-001"
+    matricule: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True) # Ministry national ID (رقم التعريف)
     linking_pin: Mapped[str] = mapped_column(String(6), nullable=True) # e.g. "123456"
     full_name: Mapped[str] = mapped_column(String(255), nullable=False)
     date_of_birth: Mapped[date | None] = mapped_column(Date, nullable=True)

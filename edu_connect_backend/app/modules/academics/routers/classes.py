@@ -81,6 +81,7 @@ def _class_out(
         "name": cls.name,
         "subject": cls.subject,
         "join_code": cls.join_code if include_join_code else None,
+        "ministry_code": getattr(cls, "ministry_code", None),
         "academic_year": cls.academic_year,
         "archived_at": cls.archived_at,
         "created_at": cls.created_at,
@@ -134,6 +135,7 @@ async def create_class(
         name=payload.name,
         subject=payload.subject,
         join_code=join_code,
+        ministry_code=(payload.ministry_code or "").strip() or None,
         academic_year=(payload.academic_year or "").strip() or school_year_label(),
         school_id=current_user.school_id,
     )
@@ -526,7 +528,9 @@ async def get_class_courses(
             course_id=cc.course_id,
             teacher_id=cc.teacher_id,
             coefficient=cc.coefficient or _course_coefficient(course),
+            has_tp=bool(getattr(course, "has_tp", False)) if course else False,
             course_name=course.name if course else None,
+            course_code=course.code if course else None,
             teacher_name=teacher.full_name if teacher else None,
         ))
     return out

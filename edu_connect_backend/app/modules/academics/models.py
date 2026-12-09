@@ -17,6 +17,7 @@ class Course(Base):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     code: Mapped[str | None] = mapped_column(String(20), nullable=True)
     coefficient: Mapped[float] = mapped_column(Float, default=1.0)
+    has_tp: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
     school: Mapped["School"] = relationship("School", back_populates="courses")
@@ -43,6 +44,7 @@ class Class(Base):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     subject: Mapped[str | None] = mapped_column(String(255), nullable=True)
     join_code: Mapped[str] = mapped_column(String(10), unique=True, nullable=False)
+    ministry_code: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
     academic_year: Mapped[str | None] = mapped_column(String(16), nullable=True, index=True)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     archived_by: Mapped[str | None] = mapped_column(String(128), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
@@ -105,6 +107,7 @@ class Grade(Base):
     max_score: Mapped[float] = mapped_column(default=20.0)
     grade_type: Mapped[str | None] = mapped_column(String(20), nullable=True)
     comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    guidance: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_approved: Mapped[bool] = mapped_column(Boolean, default=False)
     created_by: Mapped[str | None] = mapped_column(String(128), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     approved_by: Mapped[str | None] = mapped_column(String(128), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)

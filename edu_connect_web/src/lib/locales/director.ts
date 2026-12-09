@@ -346,6 +346,16 @@ export const directorTranslations: TranslationMap = {
     ar: 'اللقب والاسم',
     en: 'Full name',
   },
+  'director.students.matricule': {
+    fr: 'Matricule Ministère (رقم التعريف)',
+    ar: 'رقم التعريف الوطني',
+    en: 'Ministry Matricule',
+  },
+  'director.students.importMinistrySheet': {
+    fr: 'Importer fichier Ministère',
+    ar: 'استيراد وثيقة حجز النقاط',
+    en: 'Import Ministry Sheet',
+  },
   'director.students.dateOfBirth': {
     fr: 'Date de naissance',
     ar: 'تاريخ الازدياد',
@@ -560,6 +570,16 @@ export const directorTranslations: TranslationMap = {
     fr: 'Ex : Mathématiques',
     ar: 'مثال: الرياضيات',
     en: 'Example: Mathematics',
+  },
+  'director.classes.courseCode': {
+    fr: 'Code Ministère (optionnel)',
+    ar: 'رمز المادة بالوزارة (اختياري)',
+    en: 'Ministry code (optional)',
+  },
+  'director.classes.courseHasTp': {
+    fr: 'Ce module comporte des TP / expression orale (colonne 02)',
+    ar: 'هذه المادة تتضمن أعمال تطبيقية أو تعبير شفوي (02)',
+    en: 'This module includes Lab / Oral (column 02)',
   },
   'director.classes.add': {
     fr: 'Ajouter',
@@ -1200,6 +1220,11 @@ export const directorTranslations: TranslationMap = {
     fr: 'Classes introuvables, à créer puis réimporter ou placer à la main : {classes}',
     ar: 'أقسام غير موجودة، أنشئها ثم أعد الاستيراد أو ضعهم يدويًا: {classes}',
     en: 'Classes not found — create them and re-import, or place students by hand: {classes}',
+  },
+  'director.toast.ministrySheetImported': {
+    fr: 'Document Ministère importé : {created} élève(s) créé(s), {updated} mis à jour, {grades} note(s) importée(s).',
+    ar: 'تم استيراد وثيقة الوزارة: {created} تلميذ جديد، {updated} محدّث، {grades} نقطة.',
+    en: 'Ministry sheet imported: {created} created, {updated} updated, {grades} grade(s) imported.',
   },
   'director.tab.fees': {
     fr: 'Frais scolaires',

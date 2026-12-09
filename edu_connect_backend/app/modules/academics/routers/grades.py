@@ -4,9 +4,9 @@ from collections import defaultdict
 from datetime import datetime, timezone
 
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from sqlalchemy import and_, false, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -329,8 +329,9 @@ async def student_grades(
 class GradeUpdate(BaseModel):
     score: float | None = Field(default=None, ge=0)
     max_score: float | None = Field(default=None, gt=0)
-    grade_type: Literal["controle", "devoir", "examen"] | None = None
+    grade_type: Literal["controle", "tp", "devoir", "examen"] | None = None
     comment: str | None = Field(default=None, max_length=2000)
+    guidance: str | None = Field(default=None, max_length=2000)
 
 
 def _grade_snapshot(grade: Grade) -> dict:
@@ -339,6 +340,7 @@ def _grade_snapshot(grade: Grade) -> dict:
         "max_score": grade.max_score,
         "grade_type": grade.grade_type,
         "comment": grade.comment,
+        "guidance": getattr(grade, "guidance", None),
     }
 
 
@@ -538,18 +540,20 @@ async def export_grades_raw(
         prenom = name_parts[0]
         nom = name_parts[1] if len(name_parts) > 1 else ""
 
+        from app.core.export_safety import csv_safe_cell
+
         writer.writerow([
-            clean_id,
-            nom,
-            prenom,
-            grade.subject,
+            csv_safe_cell(clean_id),
+            csv_safe_cell(nom),
+            csv_safe_cell(prenom),
+            csv_safe_cell(grade.subject),
             grade.score,
             grade.max_score,
             coefficients.get(grade.id, 1.0),
             round(grade_score_on_twenty(grade), 2),
             grade.date.strftime("%Y-%m-%d"),
             rank_map.get(grade.student_id, "-"),
-            grade.comment or "",
+            csv_safe_cell(grade.comment or ""),
         ])
 
     output.seek(0)
@@ -735,9 +739,11 @@ async def export_grades(
             module_average = None
             points = None
             if module_grades:
-                module_average = sum(grade_score_on_twenty(grade) for grade in module_grades) / len(module_grades)
-                points = module_average * coefficient
-                ranked_modules.append((points, coefficient))
+                from app.modules.academics.averages import module_average_from_grades
+                module_average = module_average_from_grades(module_grades)
+                points = module_average * coefficient if module_average is not None else None
+                if points is not None:
+                    ranked_modules.append((points, coefficient))
 
             module_rows.append(
                 {
@@ -757,22 +763,24 @@ async def export_grades(
         total_points = sum(points for points, _ in ranked_modules)
         total_coefficients = sum(coefficient for _, coefficient in ranked_modules)
 
+        from app.core.export_safety import csv_safe_cell
+
         for row in module_rows:
             writer.writerow(
                 [
-                    year_label,
-                    semester_label,
-                    school_name,
-                    cls.name,
-                    student.student_id or student.id,
-                    student.full_name,
+                    csv_safe_cell(year_label),
+                    csv_safe_cell(semester_label),
+                    csv_safe_cell(school_name),
+                    csv_safe_cell(cls.name),
+                    csv_safe_cell(student.student_id or student.id),
+                    csv_safe_cell(student.full_name),
                     "",
-                    row["subject"],
-                    row["teacher_name"],
-                    row["controle_1"],
-                    row["controle_2"],
-                    row["composition"],
-                    row["other_notes"],
+                    csv_safe_cell(row["subject"]),
+                    csv_safe_cell(row["teacher_name"]),
+                    csv_safe_cell(row["controle_1"]),
+                    csv_safe_cell(row["controle_2"]),
+                    csv_safe_cell(row["composition"]),
+                    csv_safe_cell(row["other_notes"]),
                     _format_decimal(row["module_average"]),  # type: ignore[arg-type]
                     _format_coefficient(row["coefficient"]),  # type: ignore[arg-type]
                     _format_decimal(row["points"]),  # type: ignore[arg-type]
@@ -780,8 +788,8 @@ async def export_grades(
                     _format_decimal(total_points),
                     _format_coefficient(total_coefficients) if total_coefficients else "",
                     rank_map.get(student.id, ""),
-                    student_appreciation,
-                    row["comments"],
+                    csv_safe_cell(student_appreciation),
+                    csv_safe_cell(row["comments"]),
                 ]
             )
 
@@ -790,4 +798,245 @@ async def export_grades(
         iter([output.getvalue().encode("utf-8-sig")]),
         media_type="text/csv",
         headers={"Content-Disposition": f"attachment; filename=kashf_nokat_ar_{class_id}.csv"},
+    )
+
+
+def _ministry_term_code(semester: Semester | None) -> str:
+    if not semester:
+        now = datetime.now(timezone.utc)
+        year = now.year if now.month >= 9 else now.year - 1
+        return f"{year}1"
+    year_str = (semester.academic_year or "").split("-", 1)[0].split("/", 1)[0].strip()
+    if not year_str.isdigit():
+        dt = semester.start_date
+        year_str = str(dt.year if dt.month >= 9 else dt.year - 1)
+    norm_name = _normalized_subject(semester.name)
+    term_num = "1"
+    if "2" in norm_name or "deux" in norm_name or "ثاني" in norm_name:
+        term_num = "2"
+    elif "3" in norm_name or "trois" in norm_name or "ثالث" in norm_name:
+        term_num = "3"
+    return f"{year_str}{term_num}"
+
+
+def _ministry_academic_year(semester: Semester | None, cls: Class) -> str:
+    raw = (semester.academic_year if semester and semester.academic_year else cls.academic_year) or ""
+    if raw:
+        return raw.replace("/", "-")
+    dt = semester.start_date if semester else datetime.now(timezone.utc)
+    start_year = dt.year if dt.month >= 9 else dt.year - 1
+    return f"{start_year}-{start_year + 1}"
+
+
+async def build_ministry_block_for_class_course(
+    db: AsyncSession,
+    *,
+    cls: Class,
+    course: Course | None,
+    subject_label: str,
+    semester: Semester | None,
+    approved_only: bool = False,
+    scope=None,
+) -> "MinistryExportBlock":
+    from app.modules.reports.ministry_sync import MinistryExportBlock, MinistryExportRow
+
+    school = await db.get(School, cls.school_id)
+    tenant_cfg = (school.tenant_config or {}) if school else {}
+    official_docs = tenant_cfg.get("official_docs") or {}
+
+    directorate = (official_docs.get("education_directorate") or "").strip()
+    if directorate and not directorate.startswith("مديرية"):
+        directorate = f"مديرية التربية ل{directorate}"
+    elif not directorate:
+        directorate = "مديرية التربية"
+
+    students_res = await db.execute(
+        select(Student)
+        .join(ClassMember, ClassMember.student_id == Student.id)
+        .where(
+            Student.school_id == cls.school_id,
+            ClassMember.school_id == cls.school_id,
+            ClassMember.class_id == cls.id,
+            Student.archived_at.is_(None),
+        )
+        .order_by(Student.full_name)
+    )
+    students = list(students_res.scalars().all())
+
+    grades_stmt = select(Grade).where(
+        Grade.school_id == cls.school_id,
+        Grade.class_id == cls.id,
+    )
+    if approved_only:
+        grades_stmt = grades_stmt.where(Grade.is_approved.is_(True))
+    if scope is not None:
+        grades_stmt = grades_stmt.where(scope.grade_filter())
+    if course:
+        grades_stmt = grades_stmt.where(
+            or_(
+                Grade.course_id == course.id,
+                func.lower(Grade.subject) == course.name.strip().lower(),
+            )
+        )
+    elif subject_label:
+        grades_stmt = grades_stmt.where(func.lower(Grade.subject) == subject_label.strip().lower())
+    if semester:
+        from datetime import time, timedelta
+        period_start = datetime.combine(semester.start_date.date(), time.min, tzinfo=timezone.utc)
+        period_end = datetime.combine(semester.end_date.date() + timedelta(days=1), time.min, tzinfo=timezone.utc)
+        grades_stmt = grades_stmt.where(Grade.date >= period_start, Grade.date < period_end)
+
+    grades = list((await db.execute(grades_stmt.order_by(Grade.date.asc()))).scalars().all())
+    by_student: dict[str, list[Grade]] = defaultdict(list)
+    for g in grades:
+        by_student[g.student_id].append(g)
+
+    has_tp_grade = any(getattr(g, "grade_type", None) == "tp" for g in grades)
+    include_tp = bool(getattr(course, "has_tp", False)) or has_tp_grade
+
+    rows: list[MinistryExportRow] = []
+    for st in students:
+        st_grades = by_student.get(st.id, [])
+        buckets: dict[str, list[float]] = defaultdict(list)
+        untyped: list[float] = []
+        obs_parts: list[str] = []
+        cons_parts: list[str] = []
+        for g in st_grades:
+            s20 = round(grade_score_on_twenty(g), 2)
+            if g.comment:
+                obs_parts.append(g.comment.strip())
+            if getattr(g, "guidance", None):
+                cons_parts.append(str(g.guidance).strip())
+            if g.grade_type in {"controle", "tp", "devoir", "examen"}:
+                buckets[g.grade_type].append(s20)
+            elif g.max_score and g.max_score > 20:
+                buckets["examen"].append(s20)
+            else:
+                untyped.append(s20)
+        for s20 in untyped:
+            if not buckets["controle"]:
+                buckets["controle"].append(s20)
+            else:
+                buckets["devoir"].append(s20)
+
+        def _mean_or_none(vals: list[float]) -> float | None:
+            return round(sum(vals) / len(vals), 2) if vals else None
+
+        last_name, first_name = _split_student_name(st.full_name)
+        if not last_name:
+            last_name, first_name = first_name, ""
+
+        rows.append(
+            MinistryExportRow(
+                matricule=(getattr(st, "matricule", None) or st.student_id or ""),
+                nom=last_name,
+                prenom=first_name,
+                date_n=st.date_of_birth.isoformat() if getattr(st, "date_of_birth", None) else "",
+                c01=_mean_or_none(buckets["controle"]),
+                c02=_mean_or_none(buckets["tp"]) if include_tp else None,
+                c03=_mean_or_none(buckets["devoir"]),
+                c09=_mean_or_none(buckets["examen"]),
+                obs=" | ".join(dict.fromkeys(p for p in obs_parts if p)),
+                cons=" | ".join(dict.fromkeys(p for p in cons_parts if p)),
+            )
+        )
+
+    return MinistryExportBlock(
+        directorate=directorate,
+        school_name=school.name if school else "",
+        semester_label=_arabic_semester_label(semester.name if semester else None),
+        academic_year=_ministry_academic_year(semester, cls),
+        class_name=cls.name,
+        subject_name=_arabic_subject_label(course.name if course else subject_label),
+        class_code=(getattr(cls, "ministry_code", None) or cls.join_code or ""),
+        term_code=_ministry_term_code(semester),
+        subject_code=(course.code if course and course.code else ""),
+        school_code=str(tenant_cfg.get("ministry_school_code") or ""),
+        include_tp=include_tp,
+        rows=rows,
+    )
+
+
+@router.get("/export-ministry")
+async def export_grades_ministry(
+    class_id: str,
+    course_id: str | None = Query(default=None),
+    semester_id: str | None = Query(default=None),
+    format: Literal["xlsx", "csv"] = Query(default="xlsx"),
+    approved_only: bool = Query(default=False),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Export class grades in the official Ministry 'وثيقة حجز النقاط' Excel (.xlsx) or CSV format."""
+    if current_user.role.value not in ["principal", "secretary", "teacher"]:
+        raise HTTPException(status_code=403, detail="Unprivileged")
+
+    cls = await _assert_grade_writer(class_id, current_user, db)
+    scope = await _teacher_course_scope(cls, current_user, db)
+
+    course: Course | None = None
+    if course_id:
+        course = await db.get(Course, course_id)
+        if not course or course.school_id != cls.school_id:
+            raise HTTPException(status_code=404, detail="Matiere introuvable.")
+        assert_scope_allows_course(scope, course)
+    else:
+        cc_res = await db.execute(
+            select(Course)
+            .join(ClassCourse, ClassCourse.course_id == Course.id)
+            .where(ClassCourse.school_id == cls.school_id, ClassCourse.class_id == cls.id)
+            .order_by(Course.name)
+        )
+        for cand in cc_res.scalars().all():
+            if scope is None or scope.allows(cand.id, cand.name):
+                course = cand
+                break
+        if course is None and scope is not None and not (cls.subject and scope.allows(None, cls.subject)):
+            raise HTTPException(
+                status_code=403,
+                detail="Vous n'enseignez aucune matiere dans cette classe.",
+            )
+
+    if semester_id:
+        semester = await db.get(Semester, semester_id)
+        if not semester or semester.school_id != cls.school_id:
+            raise HTTPException(status_code=404, detail="Trimestre introuvable.")
+    else:
+        semester = (
+            await db.execute(
+                select(Semester)
+                .where(Semester.school_id == cls.school_id, Semester.is_active.is_(True))
+                .order_by(Semester.start_date.desc())
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+
+    block = await build_ministry_block_for_class_course(
+        db,
+        cls=cls,
+        course=course,
+        subject_label=course.name if course else (cls.subject or ""),
+        semester=semester,
+        approved_only=approved_only,
+        scope=scope,
+    )
+
+    from app.modules.reports.ministry_sync import (
+        build_ministry_grade_sheet_csv,
+        build_ministry_grade_sheet_xlsx,
+    )
+
+    if format == "csv":
+        payload_bytes = build_ministry_grade_sheet_csv([block])
+        return Response(
+            content=payload_bytes,
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="ministry_notes_{class_id}.csv"'},
+        )
+
+    payload_bytes = build_ministry_grade_sheet_xlsx([block])
+    return Response(
+        content=payload_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="ministry_notes_{class_id}.xlsx"'},
     )

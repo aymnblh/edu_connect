@@ -37,11 +37,23 @@
   display: grid;
   gap: 0.55rem;
   align-content: start;
-  border-top: 3px solid var(--primary);
+  border-top: 3px solid var(--mod-academics);
 }
 
-.pricing-pillar-card:nth-child(even) {
-  border-top-color: var(--accent);
+.pricing-pillar-card:nth-child(2) {
+  border-top-color: var(--mod-comms);
+}
+
+.pricing-pillar-card:nth-child(3) {
+  border-top-color: var(--mod-transport);
+}
+
+.pricing-pillar-card:nth-child(4) {
+  border-top-color: var(--mod-canteen);
+}
+
+.pricing-pillar-card:nth-child(5) {
+  border-top-color: var(--ink);
 }
 
 .pricing-pillar-icon {
@@ -51,12 +63,27 @@
   place-items: center;
   border-radius: var(--radius-md);
   background: var(--primary-soft);
-  color: var(--primary);
+  color: var(--mod-academics);
 }
 
-.pricing-pillar-card:nth-child(even) .pricing-pillar-icon {
-  background: #f4ecdc;
-  color: var(--accent);
+.pricing-pillar-card:nth-child(2) .pricing-pillar-icon {
+  background: var(--accent-soft);
+  color: var(--mod-comms);
+}
+
+.pricing-pillar-card:nth-child(3) .pricing-pillar-icon {
+  background: var(--warning-soft);
+  color: #B47B09;
+}
+
+.pricing-pillar-card:nth-child(4) .pricing-pillar-icon {
+  background: var(--success-soft);
+  color: #4D8424;
+}
+
+.pricing-pillar-card:nth-child(5) .pricing-pillar-icon {
+  background: #E8EEF3;
+  color: var(--ink);
 }
 
 .pricing-pillar-card h3 {

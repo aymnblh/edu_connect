@@ -1466,13 +1466,15 @@ async def export_monthly_vacations_csv(
             "Reference paiement",
         ]
     )
+    from app.core.export_safety import csv_safe_cell
+
     for r in summary["teachers"]:
         writer.writerow(
             [
-                r["teacher_name"],
-                r["teacher_email"],
-                r["contract_type"],
-                r["bank_rib"] or "",
+                csv_safe_cell(r["teacher_name"]),
+                csv_safe_cell(r["teacher_email"]),
+                csv_safe_cell(r["contract_type"]),
+                csv_safe_cell(r["bank_rib"] or ""),
                 r["validated_sessions"],
                 f"{r['validated_hours']:.2f}".replace(".", ","),
                 f"{r['hourly_rate_dzd']:.2f}".replace(".", ","),
@@ -1480,8 +1482,8 @@ async def export_monthly_vacations_csv(
                 f"{r['tax_rate_percent']:.2f}".replace(".", ","),
                 f"{r['tax_amount_dzd']:.2f}".replace(".", ","),
                 f"{r['net_amount_dzd']:.2f}".replace(".", ","),
-                r["closure_status"],
-                r["payment_reference"] or "",
+                csv_safe_cell(r["closure_status"]),
+                csv_safe_cell(r["payment_reference"] or ""),
             ]
         )
 

@@ -285,6 +285,17 @@ def _birth_place_from_csv_row(row: dict[str | None, str | None]) -> str:
     )
 
 
+def _matricule_from_csv_row(row: dict[str | None, str | None]) -> str:
+    normalized = _normalized_csv_row(row)
+    return (
+        normalized.get("matricule")
+        or normalized.get("رقم_التعريف")
+        or normalized.get("رقم_التسجيل")
+        or normalized.get("numero_matricule")
+        or ""
+    ).strip()
+
+
 def _email_from_csv_row(row: dict[str | None, str | None]) -> str:
     normalized = _normalized_csv_row(row)
     return (
