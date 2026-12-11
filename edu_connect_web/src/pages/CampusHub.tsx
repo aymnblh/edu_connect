@@ -347,7 +347,7 @@ export default function CampusHub() {
               <ArrowLeft size={16} /> {t('campus.backToWorkspace')}
             </button>
             <div className="campus-brand-pill">
-              <img src="/wasel-edu-mark.svg" alt="" aria-hidden="true" />
+              <img src="/wasel-edu-logo.png" alt="" aria-hidden="true" />
               <div>
                 <h1>{t('campus.brandTitle')}</h1>
                 <span>{card?.school_name || t('campus.brandSubtitle')}</span>
