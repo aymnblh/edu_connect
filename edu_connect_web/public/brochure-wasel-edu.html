@@ -13,16 +13,20 @@
     @font-face { font-family: 'Cairo'; src: url('/fonts/Cairo-Bold.ttf') format('truetype'); font-weight: 700; font-display: swap; }
 
     :root {
-      --deep: #123b36;
-      --primary: #0d655d;
-      --primary-soft: #e5eeea;
-      --gold: #d7b174;
-      --gold-dark: #a96f24;
-      --paper: #f3f1eb;
-      --surface: #fffdf8;
-      --border: #d8ddd6;
-      --ink: #18302e;
-      --muted: #556661;
+      --deep: #1D354D;
+      --primary: #0E8A9E;
+      --primary-dark: #0A6C7D;
+      --primary-soft: #E8F6F8;
+      --accent: #F08344;
+      --accent-dark: #DC6D2E;
+      --accent-soft: #FFF3EB;
+      --success: #74B83F;
+      --amber: #F2B830;
+      --paper: #F8FAF9;
+      --surface: #FFFFFF;
+      --border: #E2E8EE;
+      --ink: #1D354D;
+      --muted: #5A6D82;
     }
 
     * {
@@ -32,7 +36,7 @@
     }
 
     html, body {
-      background: #e4e2da;
+      background: #E8EFF2;
       color: var(--ink);
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       -webkit-print-color-adjust: exact;
@@ -54,10 +58,10 @@
       justify-content: space-between;
       gap: 12px;
       padding: 12px 24px;
-      background: var(--deep);
-      color: #f7f4eb;
-      border-bottom: 1px solid rgba(215, 177, 116, 0.35);
-      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.14);
+      background: linear-gradient(90deg, #1D354D 0%, #0A6C7D 100%);
+      color: #FFFFFF;
+      border-bottom: 2px solid var(--accent);
+      box-shadow: 0 4px 18px rgba(29, 53, 77, 0.18);
     }
 
     .toolbar-left {
@@ -69,10 +73,10 @@
     }
 
     .toolbar-left img {
-      width: 28px;
-      height: 28px;
-      border-radius: 6px;
-      background: #fff;
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      background: #FFFFFF;
       padding: 2px;
     }
 
@@ -87,24 +91,33 @@
       align-items: center;
       gap: 6px;
       padding: 8px 14px;
-      border-radius: 6px;
+      border-radius: 8px;
       font-size: 13px;
       font-weight: 600;
       text-decoration: none;
       cursor: pointer;
       border: 1px solid transparent;
       font-family: inherit;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
     }
 
     .t-btn-primary {
-      background: var(--gold);
-      color: var(--deep);
+      background: var(--accent);
+      color: #FFFFFF;
+    }
+
+    .t-btn-primary:hover {
+      background: var(--accent-dark);
     }
 
     .t-btn-secondary {
-      background: rgba(255, 255, 255, 0.08);
-      border-color: rgba(255, 255, 255, 0.22);
-      color: #f7f4eb;
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.28);
+      color: #FFFFFF;
+    }
+
+    .t-btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.18);
     }
 
     .pages-wrap {
@@ -120,7 +133,7 @@
       width: 210mm;
       height: 297mm;
       background: var(--paper);
-      box-shadow: 0 18px 48px rgba(18, 59, 54, 0.16);
+      box-shadow: 0 18px 48px rgba(29, 53, 77, 0.16);
       display: flex;
       flex-direction: column;
       overflow: hidden;
@@ -129,10 +142,10 @@
 
     /* PAGE 1: RECTO */
     .hero-banner {
-      background: var(--deep);
-      color: #f7f4eb;
-      padding: 8.5mm 14mm 7.5mm;
-      border-bottom: 3px solid var(--gold);
+      background: linear-gradient(145deg, #1D354D 0%, #0A6C7D 56%, #0E8A9E 100%);
+      color: #FFFFFF;
+      padding: 8mm 14mm 7mm;
+      border-bottom: 3.5px solid var(--accent);
       flex-shrink: 0;
     }
 
@@ -141,9 +154,9 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding-bottom: 3.5mm;
-      margin-bottom: 3.5mm;
-      border-bottom: 1px solid rgba(247, 244, 235, 0.16);
+      padding-bottom: 3.2mm;
+      margin-bottom: 3.2mm;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.18);
     }
 
     .brand-lockup {
@@ -153,10 +166,10 @@
     }
 
     .brand-lockup img {
-      width: 34px;
-      height: 34px;
-      border-radius: 7px;
-      background: #fff;
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: #FFFFFF;
       padding: 3px;
     }
 
@@ -164,22 +177,22 @@
       font-size: 17px;
       font-weight: 800;
       letter-spacing: -0.02em;
-      color: #ffffff;
+      color: #FFFFFF;
       line-height: 1.1;
     }
 
     .brand-tag {
-      font-size: 9.5px;
+      font-size: 9.2px;
       text-transform: uppercase;
       letter-spacing: 0.11em;
-      color: var(--gold);
+      color: #FEF08A;
       font-weight: 600;
       margin-top: 2px;
     }
 
     .header-ar {
       text-align: right;
-      color: #e6efe9;
+      color: #FFFFFF;
       font-size: 12.5px;
       font-weight: 700;
       line-height: 1.35;
@@ -189,39 +202,39 @@
       display: block;
       font-size: 10px;
       font-weight: 500;
-      color: var(--gold);
+      color: #FEF08A;
     }
 
     .hero-kicker {
       display: inline-block;
-      font-size: 9.5px;
+      font-size: 9.3px;
       font-weight: 700;
       letter-spacing: 0.11em;
       text-transform: uppercase;
-      color: var(--gold);
-      margin-bottom: 1.8mm;
+      color: #FEF08A;
+      margin-bottom: 1.6mm;
     }
 
     .hero-title {
-      font-size: 21.5px;
+      font-size: 21px;
       font-weight: 800;
       line-height: 1.15;
       letter-spacing: -0.025em;
-      color: #ffffff;
-      margin-bottom: 2.5mm;
+      color: #FFFFFF;
+      margin-bottom: 2.3mm;
     }
 
     .hero-title em {
       font-style: normal;
-      color: var(--gold);
+      color: #FDE68A;
     }
 
     .hero-sub {
-      font-size: 10.8px;
-      line-height: 1.46;
-      color: #d0ded8;
-      max-width: 175mm;
-      margin-bottom: 3.2mm;
+      font-size: 10.4px;
+      line-height: 1.45;
+      color: rgba(255, 255, 255, 0.9);
+      max-width: 178mm;
+      margin-bottom: 3mm;
     }
 
     .pill-row {
@@ -231,170 +244,183 @@
     }
 
     .pill {
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(215, 177, 116, 0.4);
-      color: #f7f4eb;
-      font-size: 9.3px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #FFFFFF;
+      font-size: 9px;
       font-weight: 600;
       padding: 3px 8px;
-      border-radius: 4px;
+      border-radius: 999px;
     }
 
     .sheet-body {
-      padding: 5.5mm 14mm 5mm;
+      padding: 5mm 14mm 4.5mm;
       display: flex;
       flex-direction: column;
-      gap: 4mm;
+      gap: 3.6mm;
       flex: 1;
       min-height: 0;
     }
 
     .section-eyebrow {
-      font-size: 9px;
+      font-size: 8.8px;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.1em;
-      color: var(--gold-dark);
-      margin-bottom: 1mm;
+      color: var(--accent-dark);
+      margin-bottom: 0.8mm;
     }
 
     .section-heading {
-      font-size: 14.5px;
+      font-size: 14px;
       font-weight: 700;
       color: var(--deep);
       letter-spacing: -0.02em;
-      margin-bottom: 2.8mm;
+      margin-bottom: 2.5mm;
     }
 
     .pillars-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 3.2mm;
+      gap: 3mm;
     }
 
     .pillar-card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-top: 2.5px solid var(--primary);
-      border-radius: 6px;
-      padding: 3.1mm 3.8mm;
+      border-radius: 7px;
+      padding: 2.9mm 3.6mm;
     }
 
-    .pillar-card.gold-top {
-      border-top-color: var(--gold-dark);
+    .pillar-card.accent-top {
+      border-top-color: var(--accent);
+    }
+
+    .pillar-card.green-top {
+      border-top-color: var(--success);
+    }
+
+    .pillar-card.amber-top {
+      border-top-color: var(--amber);
     }
 
     .pillar-num {
       display: inline-block;
-      font-size: 8.8px;
+      font-size: 8.6px;
       font-weight: 700;
-      color: var(--primary);
+      color: var(--primary-dark);
       background: var(--primary-soft);
-      padding: 1.5px 5.5px;
+      padding: 1.5px 6px;
       border-radius: 4px;
-      margin-bottom: 1.3mm;
-    }
-
-    .pillar-card h3 {
-      font-size: 11.4px;
-      font-weight: 700;
-      color: var(--ink);
       margin-bottom: 1.2mm;
     }
 
+    .pillar-card.accent-top .pillar-num {
+      color: var(--accent-dark);
+      background: var(--accent-soft);
+    }
+
+    .pillar-card h3 {
+      font-size: 11.1px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 1mm;
+    }
+
     .pillar-card p {
-      font-size: 9.4px;
-      line-height: 1.4;
+      font-size: 9.2px;
+      line-height: 1.38;
       color: var(--muted);
     }
 
     .pillar-card ul {
-      margin-top: 1.4mm;
+      margin-top: 1.2mm;
       padding-left: 13px;
-      font-size: 9.1px;
-      line-height: 1.38;
+      font-size: 8.95px;
+      line-height: 1.36;
       color: var(--ink);
     }
 
     .offer-strip {
       margin-top: auto;
-      background: var(--deep);
-      color: #f7f4eb;
-      border-radius: 7px;
-      padding: 3.8mm 5mm;
+      background: linear-gradient(135deg, #1D354D 0%, #0A6C7D 100%);
+      color: #FFFFFF;
+      border-radius: 8px;
+      padding: 3.6mm 4.8mm;
       display: grid;
       grid-template-columns: 1.25fr 1fr;
       gap: 4mm;
       align-items: center;
-      border-left: 4px solid var(--gold);
+      border-left: 4px solid var(--accent);
     }
 
     .offer-strip h4 {
-      font-size: 12px;
+      font-size: 11.8px;
       font-weight: 700;
-      color: var(--gold);
-      margin-bottom: 1mm;
+      color: #FEF08A;
+      margin-bottom: 0.9mm;
     }
 
     .offer-strip p {
-      font-size: 9.6px;
+      font-size: 9.4px;
       line-height: 1.4;
-      color: #dce7e2;
+      color: rgba(255, 255, 255, 0.9);
     }
 
     .offer-referral {
-      background: rgba(255, 255, 255, 0.07);
-      border: 1px solid rgba(215, 177, 116, 0.35);
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.24);
       border-radius: 6px;
-      padding: 2.8mm 3.5mm;
+      padding: 2.6mm 3.4mm;
     }
 
     .offer-referral strong {
       display: block;
-      font-size: 10.2px;
-      color: #ffffff;
-      margin-bottom: 0.8mm;
+      font-size: 10px;
+      color: #FFFFFF;
+      margin-bottom: 0.7mm;
     }
 
     .offer-referral span {
-      font-size: 9.1px;
+      font-size: 9px;
       line-height: 1.35;
-      color: #c8d8d2;
+      color: rgba(255, 255, 255, 0.88);
     }
 
     .sheet-footer {
-      padding: 2.8mm 14mm;
-      background: #e9e6dc;
+      padding: 2.6mm 14mm;
+      background: #EDF2F4;
       border-top: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 9px;
+      font-size: 8.8px;
       color: var(--muted);
       flex-shrink: 0;
     }
 
     /* PAGE 2: VERSO */
     .verso-top {
-      background: var(--deep);
-      color: #f7f4eb;
-      padding: 5.5mm 14mm;
+      background: linear-gradient(135deg, #1D354D 0%, #0A6C7D 100%);
+      color: #FFFFFF;
+      padding: 5.2mm 14mm;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      border-bottom: 3px solid var(--gold);
+      border-bottom: 3.5px solid var(--accent);
       flex-shrink: 0;
     }
 
     .verso-top h2 {
-      font-size: 14px;
+      font-size: 13.8px;
       font-weight: 700;
-      color: #ffffff;
+      color: #FFFFFF;
     }
 
     .verso-top span {
-      font-size: 10px;
-      color: var(--gold);
+      font-size: 9.8px;
+      color: #FEF08A;
       font-weight: 600;
     }
 
@@ -405,40 +431,40 @@
       border: 1px solid var(--border);
       border-radius: 7px;
       overflow: hidden;
-      font-size: 9.6px;
+      font-size: 9.4px;
     }
 
     .compare-table th {
       text-align: left;
-      padding: 2.6mm 3.5mm;
-      font-size: 10px;
+      padding: 2.4mm 3.4mm;
+      font-size: 9.8px;
       font-weight: 700;
       border-bottom: 1px solid var(--border);
     }
 
     .compare-table th.col-topic {
-      background: #ebe9e1;
+      background: #EFF4F6;
       color: var(--ink);
-      width: 24%;
+      width: 23%;
     }
 
     .compare-table th.col-old {
-      background: #f6e8e4;
-      color: #7d322c;
-      width: 38%;
+      background: #FDF1EE;
+      color: #9A342B;
+      width: 38.5%;
     }
 
     .compare-table th.col-new {
       background: var(--primary);
-      color: #ffffff;
-      width: 38%;
+      color: #FFFFFF;
+      width: 38.5%;
     }
 
     .compare-table td {
-      padding: 2.4mm 3.5mm;
+      padding: 2.2mm 3.4mm;
       border-bottom: 1px solid var(--border);
       vertical-align: top;
-      line-height: 1.38;
+      line-height: 1.36;
     }
 
     .compare-table tr:last-child td {
@@ -448,30 +474,30 @@
     .compare-table td:first-child {
       font-weight: 700;
       color: var(--deep);
-      background: #faf8f2;
+      background: #F8FBFC;
     }
 
     .compare-table td.cell-old {
-      color: #6b5250;
+      color: #6E524E;
     }
 
     .compare-table td.cell-new {
       color: var(--ink);
       font-weight: 500;
-      background: #f5faf7;
+      background: #F3FAFB;
     }
 
     .steps-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 3.5mm;
+      gap: 3.4mm;
     }
 
     .step-card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 7px;
-      padding: 3.2mm 3.6mm;
+      padding: 3mm 3.5mm;
       position: relative;
     }
 
@@ -483,23 +509,31 @@
       height: 20px;
       border-radius: 50%;
       background: var(--primary);
-      color: #fff;
+      color: #FFFFFF;
       font-size: 10px;
       font-weight: 700;
-      margin-bottom: 1.5mm;
+      margin-bottom: 1.4mm;
     }
 
     .step-card h4 {
-      font-size: 10.8px;
+      font-size: 10.6px;
       font-weight: 700;
       color: var(--deep);
-      margin-bottom: 1.2mm;
+      margin-bottom: 1.1mm;
     }
 
     .step-card p {
-      font-size: 9.3px;
-      line-height: 1.4;
+      font-size: 9.1px;
+      line-height: 1.38;
       color: var(--muted);
+    }
+
+    .step-card code {
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+      padding: 0 3px;
+      border-radius: 3px;
+      font-size: 8.6px;
     }
 
     .security-box {
@@ -507,71 +541,72 @@
       border: 1px solid var(--border);
       border-left: 4px solid var(--primary);
       border-radius: 7px;
-      padding: 3.5mm 4.5mm;
+      padding: 3.2mm 4.4mm;
     }
 
     .security-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 2.5mm 5mm;
-      margin-top: 2mm;
+      gap: 2.3mm 5mm;
+      margin-top: 1.8mm;
     }
 
     .security-item strong {
       display: block;
-      font-size: 10.2px;
+      font-size: 10px;
       color: var(--deep);
-      margin-bottom: 0.5mm;
+      margin-bottom: 0.4mm;
     }
 
     .security-item span {
       display: block;
-      font-size: 9.2px;
-      line-height: 1.38;
+      font-size: 9px;
+      line-height: 1.36;
       color: var(--muted);
     }
 
     .cta-panel {
       margin-top: auto;
-      background: var(--deep);
-      color: #f7f4eb;
-      border-radius: 7px;
-      padding: 4.5mm 5.5mm;
+      background: linear-gradient(135deg, #1D354D 0%, #0A6C7D 100%);
+      color: #FFFFFF;
+      border-radius: 8px;
+      padding: 4.2mm 5.2mm;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 5mm;
+      border-left: 4px solid var(--accent);
     }
 
     .cta-panel h3 {
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 700;
-      color: #ffffff;
-      margin-bottom: 1.2mm;
+      color: #FFFFFF;
+      margin-bottom: 1.1mm;
     }
 
     .cta-panel p {
-      font-size: 9.8px;
-      color: #cad9d3;
-      line-height: 1.42;
+      font-size: 9.5px;
+      color: rgba(255, 255, 255, 0.9);
+      line-height: 1.4;
       max-width: 112mm;
     }
 
     .cta-contact {
-      background: #ffffff;
+      background: #FFFFFF;
       color: var(--deep);
-      border-radius: 6px;
-      padding: 3mm 4mm;
-      min-width: 60mm;
-      font-size: 9.5px;
+      border-radius: 7px;
+      padding: 2.8mm 3.8mm;
+      min-width: 62mm;
+      font-size: 9.3px;
       line-height: 1.5;
     }
 
     .cta-contact strong {
       display: block;
-      font-size: 10.5px;
-      color: var(--primary);
-      margin-bottom: 0.8mm;
+      font-size: 10.3px;
+      color: var(--accent-dark);
+      margin-bottom: 0.6mm;
     }
 
     @page {
@@ -581,7 +616,7 @@
 
     @media print {
       html, body {
-        background: #ffffff;
+        background: #FFFFFF;
       }
 
       .toolbar {
@@ -607,6 +642,12 @@
     }
 
     @media screen and (max-width: 820px) {
+      .toolbar {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 12px 14px;
+      }
+
       .sheet {
         width: 100%;
         height: auto;
@@ -634,6 +675,7 @@
     </div>
     <div class="toolbar-actions">
       <a class="t-btn t-btn-secondary" href="/accueil">Retour au site</a>
+      <a class="t-btn t-btn-secondary" href="/accueil#contact">Demander une démo</a>
       <a class="t-btn t-btn-secondary" href="/register-school">Inscrire une école</a>
       <button type="button" id="brochure-print-btn" class="t-btn t-btn-primary">
         Imprimer / Enregistrer en PDF (A4)
@@ -662,16 +704,16 @@
 
         <span class="hero-kicker">Primaire · CEM · Lycée · Préscolaire</span>
         <h1 class="hero-title">
-          Toute votre école privée dans <em>une seule application</em> sécurisée.
+          Toute votre école privée dans <em>une seule application</em> fiable et sécurisée.
         </h1>
         <p class="hero-sub">
-          Reliez la direction, le secrétariat, les enseignants, les parents, la cantine, l'infirmerie, le transport scolaire et l'espace dédié <strong>Wasel Campus</strong> — sur le web et sur mobile (Android &amp; iOS), adapté au système algérien (semaine dimanche–jeudi, 3 trimestres, barème /20 et paiements au guichet en DA).
+          Reliez direction, secrétariat, enseignants, parents, cantine, infirmerie, transport scolaire et le portail <strong>Wasel Campus</strong> — sur le web et sur mobile (Android &amp; iOS), pensé pour le système algérien (semaine dimanche–jeudi, 3 trimestres, barème /20, export Ministère et paiements en DA).
         </p>
         <div class="pill-row">
           <span class="pill">Arabe (RTL) · Français · Anglais</span>
+          <span class="pill">Bulletins &amp; Attestations QR Vérifiables</span>
+          <span class="pill">Export Ministère &amp; Matricule 16 chiffres</span>
           <span class="pill">Web + App Mobile iOS &amp; Android</span>
-          <span class="pill">Bulletins &amp; Carte Membre QR</span>
-          <span class="pill">Planning annuel/trimestriel &amp; Wasel Campus</span>
         </div>
       </header>
 
@@ -681,62 +723,62 @@
           <h2 class="section-heading">Une plateforme pensée pour le terrain algérien</h2>
           <div class="pillars-grid">
             <article class="pillar-card">
-              <span class="pillar-num">01 · Pédagogie &amp; Planning</span>
-              <h3>Notes, Appel, Emploi du temps &amp; Bulletins QR</h3>
-              <p>Moyennes pondérées validées par la direction, alerte d'absence immédiate et emploi du temps coloré fixe par trimestre ou toute l'année.</p>
+              <span class="pillar-num">01 · Pédagogie &amp; Export Ministère</span>
+              <h3>Notes, Bulletins QR, Planning &amp; Progres</h3>
+              <p>Moyennes pondérées validées par la direction, emploi du temps coloré fixe (année ou trimestre) et gestion des remplacements.</p>
               <ul>
                 <li>Mentions algériennes (≥ 12, ≥ 14, ≥ 16) et QR Code anti-falsification sur chaque bulletin.</li>
-                <li>Duplication du planning en 1 clic et gestion des absences prof avec séances de remplacement.</li>
+                <li>Export officiel Ministère (<em>وثيقة حجز النقاط</em>), import de bulletins et matricule à 16 chiffres.</li>
               </ul>
             </article>
 
-            <article class="pillar-card gold-top">
-              <span class="pillar-num">02 · Trésorerie</span>
-              <h3>Écolage, Reçus PDF &amp; Relances Auto</h3>
-              <p>Facturez une classe ou toute l'école sans doublon et suivez les encaissements effectués au secrétariat en temps réel.</p>
+            <article class="pillar-card accent-top">
+              <span class="pillar-num">02 · Trésorerie &amp; Vacations</span>
+              <h3>Écolage DA, Reçus PDF &amp; Paie Profs</h3>
+              <p>Encaissez au guichet sans doublon avec reçus PDF instantanés aux parents et suivi complet des vacations enseignants.</p>
               <ul>
-                <li>Modes acceptés : Espèces, CCP / BaridiMob, Chèque, Virement (0 % commission).</li>
-                <li>Rappels automatiques programmés (3 jours avant échéance puis hebdomadaire, 8h–20h).</li>
+                <li>Modes acceptés : Espèces, CCP / BaridiMob, Chèque, Virement (0 % commission) + rappels auto.</li>
+                <li>Suivi des séances assurées, absences/remplacements et calcul automatique des vacations.</li>
               </ul>
             </article>
 
-            <article class="pillar-card gold-top">
-              <span class="pillar-num">03 · Sécurité Transport</span>
-              <h3>Bus Scolaire &amp; Verrou Anti-Oubli</h3>
-              <p>Le chauffeur pointe la montée et la descente à chaque arrêt en un geste, même sans connexion Internet (synchronisation automatique).</p>
+            <article class="pillar-card green-top">
+              <span class="pillar-num">03 · Documents Officiels &amp; Secrétariat</span>
+              <h3>Attestations QR &amp; Import Excel</h3>
+              <p>Les parents demandent leurs documents depuis l'app ; la direction valide et délivre en 1 clic avec signature et cachet école.</p>
               <ul>
-                <li>Bouton « Retard +15 min » et notification immédiate aux parents à chaque étape.</li>
-                <li>Clôture du trajet bloquée s'il reste un élève pointé à bord sans descente.</li>
+                <li>Attestations d'inscription, attestations de scolarité et reçus PDF vérifiables par QR (/verify-document).</li>
+                <li>Import/export Excel élèves &amp; enseignants avec matricule national 16 chiffres et date de naissance.</li>
+              </ul>
+            </article>
+
+            <article class="pillar-card amber-top">
+              <span class="pillar-num">04 · Bus, Cantine &amp; Infirmerie</span>
+              <h3>Sécurité Terrain &amp; Fiches Santé</h3>
+              <p>Chauffeurs, cuisine et infirmerie travaillent en synchronisation directe avec l'appel du matin.</p>
+              <ul>
+                <li>Bus hors-ligne avec alerte « Retard +15 min » et verrou anti-oubli bloquant la clôture du trajet.</li>
+                <li>Absents déduits de la cantine, suivi des régimes/allergies et fiches santé chiffrées sous consentement.</li>
               </ul>
             </article>
 
             <article class="pillar-card">
-              <span class="pillar-num">04 · Cantine Scolaire</span>
-              <h3>Effectif Exact &amp; Allergies Maîtrisées</h3>
-              <p>Publiez les menus de la semaine (dimanche–jeudi) avec allergènes. Les parents sont notifiés automatiquement.</p>
+              <span class="pillar-num">05 · Communication Encadrée</span>
+              <h3>Messagerie Privée, Appel &amp; Devoirs</h3>
+              <p>Remplacez les groupes WhatsApp envahissants par un canal officiel avec accusés de lecture, devoirs et prise de RDV.</p>
               <ul>
-                <li>Les élèves marqués absents à l'appel du matin sont déduits du nombre de repas du jour.</li>
-                <li>Suivi des régimes (diabétique, sans gluten, végétarien) et facturation mensuelle.</li>
+                <li>Alertes d'absence et de retard envoyées immédiatement sur le téléphone des parents.</li>
+                <li>Numéros personnels des enseignants protégés ; les parents ne peuvent jamais s'écrire entre eux.</li>
               </ul>
             </article>
 
-            <article class="pillar-card">
-              <span class="pillar-num">05 · Santé &amp; Infirmerie</span>
-              <h3>Fiches Santé Chiffrées &amp; Consentement</h3>
-              <p>L'infirmerie dispose d'un espace isolé pour consulter les allergies, traitements, groupes sanguins et numéros d'urgence dans l'ordre d'appel.</p>
-              <ul>
-                <li>Création uniquement avec le consentement enregistré du parent.</li>
-                <li>Les enseignants et chauffeurs ne voient qu'une alerte courte de sécurité.</li>
-              </ul>
-            </article>
-
-            <article class="pillar-card gold-top">
+            <article class="pillar-card accent-top">
               <span class="pillar-num">06 · Pilotage &amp; Wasel Campus</span>
-              <h3>Bilan PDF, Partenariats &amp; Vie Scolaire</h3>
-              <p>Bilan mensuel PDF automatique, détection des élèves à risque et portail dédié <strong>Wasel Campus</strong> pour les familles inscrites.</p>
+              <h3>Bilan PDF, Vigilance &amp; Vie Scolaire</h3>
+              <p>Bilan mensuel PDF automatique, détection des élèves à risque, historique multi-années et portail <strong>Wasel Campus</strong>.</p>
               <ul>
-                <li>Partenariats école/réseau avec Carte Membre QR, kits rentrée, clubs et sorties à autorisation numérique signée.</li>
-                <li>Entraide modérée par le secrétariat : objets trouvés, bourse aux livres/uniformes et covoiturage vérifié.</li>
+                <li>Partenariats avec Carte Membre QR, kits rentrée, clubs et sorties à autorisation numérique signée.</li>
+                <li>Entraide modérée par le secrétariat : objets trouvés, bourse aux livres/uniformes et covoiturage.</li>
               </ul>
             </article>
           </div>
@@ -746,7 +788,7 @@
           <div>
             <h4>1er Trimestre 100 % Offert · Tous les modules inclus</h4>
             <p>
-              À l'activation, utilisez toute la plateforme gratuitement jusqu'à la fin du trimestre en cours (ou du suivant s'il reste moins de 30 jours). Contactez-nous pour une proposition adaptée à votre établissement.
+              À l'activation, utilisez toute la plateforme gratuitement jusqu'à la fin du trimestre en cours (ou du suivant s'il reste moins de 30 jours). Demandez un devis adapté à votre établissement.
             </p>
           </div>
           <div class="offer-referral">
@@ -790,29 +832,29 @@
                 <td class="cell-new">Messagerie encadrée avec accusés de lecture ; les parents ne se voient jamais entre eux.</td>
               </tr>
               <tr>
-                <td>Bulletins &amp; Crédibilité</td>
-                <td class="cell-old">Saisie manuelle sujette aux erreurs, recalculs Excel et risque de falsification papier.</td>
-                <td class="cell-new">Validation direction en 1 clic, document figé à la publication avec logo et QR code vérifiable.</td>
+                <td>Bulletins, Attestations &amp; Ministère</td>
+                <td class="cell-old">Ressaisie manuelle risquée, attestations Word imprimées au coup par coup et fichiers disparates.</td>
+                <td class="cell-new">Bulletins &amp; attestations officielles QR vérifiables, matricule 16 chiffres et export Ministère prêt à l'emploi.</td>
               </tr>
               <tr>
-                <td>Frais scolaires &amp; Relances</td>
-                <td class="cell-old">Carnets papier, oublis d'échéances et relances téléphoniques gênantes pour le secrétariat.</td>
-                <td class="cell-new">Reçus PDF instantanés sur mobile (espèces, CCP/BaridiMob, chèque) et rappels automatiques polis.</td>
+                <td>Écolage &amp; Vacations profs</td>
+                <td class="cell-old">Carnets papier, oublis d'échéances, relances gênantes et décompte manuel des heures profs.</td>
+                <td class="cell-new">Reçus PDF instantanés (espèces, CCP/BaridiMob, chèque), rappels auto et calcul des vacations intégré.</td>
               </tr>
               <tr>
                 <td>Cantine &amp; Transport</td>
                 <td class="cell-old">Gaspillage de repas faute de liste d'absents à jour ; aucune preuve de descente du bus.</td>
-                <td class="cell-new">Effectif cuisine recalculé à l'appel ; pointage bus hors-ligne et alerte sécurité anti-oubli d'enfant.</td>
+                <td class="cell-new">Effectif cuisine recalculé à l'appel ; pointage bus hors-ligne et verrou sécurité anti-oubli d'enfant.</td>
               </tr>
               <tr>
                 <td>Planning, Sorties &amp; Vie scolaire</td>
-                <td class="cell-old">Emplois du temps papier, autorisations de sortie perdues dans les cartables et annonces éparpillées.</td>
-                <td class="cell-new">Planning fixe année/trimestre + rattrapages, autorisations parentales numériques signées et Wasel Campus (partenariats QR, clubs, objets trouvés, entraide).</td>
+                <td class="cell-old">Emplois du temps papier, autorisations perdues dans les cartables et annonces éparpillées.</td>
+                <td class="cell-new">Planning fixe année/trimestre + remplacements, autorisations signées et Wasel Campus (partenariats QR, clubs, entraide).</td>
               </tr>
               <tr>
                 <td>Contrôle des accès</td>
                 <td class="cell-old">Un enseignant parti reste dans les groupes ou garde les fichiers sur son ordinateur.</td>
-                <td class="cell-new">Cloisonnement par classe/matière et déconnexion mondiale instantanée de tous les appareils.</td>
+                <td class="cell-new">Cloisonnement par classe/matière, journal d'audit complet et déconnexion à distance en 1 clic.</td>
               </tr>
             </tbody>
           </table>
@@ -825,56 +867,56 @@
             <div class="step-card">
               <span class="step-badge">1</span>
               <h4>Création &amp; Import Excel</h4>
-              <p>Inscrivez votre école en 2 minutes, déposez votre logo et importez vos listes élèves (<code>prenom;nom;classe</code>) et enseignants (<code>prenom;nom;email</code>) depuis Excel/CSV.</p>
+              <p>Inscrivez votre école en 2 minutes, déposez votre logo et importez élèves (avec matricule 16 chiffres et date de naissance) et enseignants depuis Excel/CSV.</p>
             </div>
             <div class="step-card">
               <span class="step-badge">2</span>
               <h4>Cartes QR Parents imprimées</h4>
-              <p>Imprimez en un clic les fiches d'invitation par classe (ID + Code PIN / QR). Chaque parent scanne la carte de son enfant sur l'application et active son compte seul.</p>
+              <p>Imprimez en 1 clic les fiches d'invitation par classe (ID + Code PIN / QR). Chaque parent scanne la carte sur l'app (<code>Android / iOS / Web</code>) et active son compte seul.</p>
             </div>
             <div class="step-card">
               <span class="step-badge">3</span>
               <h4>Pilotage en temps réel</h4>
-              <p>Dès le lendemain matin : appel en classe, devoirs, cantine, transport, encaissements d'écolage et premier bilan mensuel PDF automatique.</p>
+              <p>Dès le lendemain matin : appel, devoirs, cantine, transport, reçus d'écolage, attestations officielles QR et bilan mensuel PDF automatique.</p>
             </div>
           </div>
         </div>
 
         <section class="security-box">
-          <div class="section-eyebrow" style="margin-bottom: 1mm;">Architecture &amp; Confiance</div>
-          <h3 style="font-size: 13.5px; color: var(--deep); margin-bottom: 1mm;">Souveraineté et protection stricte des données de votre établissement</h3>
+          <div class="section-eyebrow" style="margin-bottom: 0.8mm;">Architecture &amp; Confiance</div>
+          <h3 style="font-size: 13px; color: var(--deep); margin-bottom: 0.8mm;">Souveraineté et protection stricte des données de votre établissement</h3>
           <div class="security-grid">
             <div class="security-item">
               <strong>Isolation totale par établissement</strong>
-              <span>Base de données cloisonnée (Row-Level Security) : aucune donnée n'est jamais accessible à une autre école.</span>
+              <span>Base PostgreSQL cloisonnée (Row-Level Security) : aucune donnée n'est jamais accessible à une autre école.</span>
             </div>
             <div class="security-item">
               <strong>Accès strictement fermés</strong>
-              <span>Ni les parents ni les enseignants ne peuvent s'inscrire seuls : tout accès démarre d'un code remis par votre administration.</span>
+              <span>Ni les parents ni les enseignants ne s'inscrivent seuls : tout accès démarre d'un code remis par votre administration.</span>
             </div>
             <div class="security-item">
               <strong>Fiches santé chiffrées &amp; tracées</strong>
-              <span>Données médicales chiffrées en base, modifiables sous consentement et chaque consultation est inscrite au journal d'audit.</span>
+              <span>Données médicales chiffrées en base sous consentement parental et chaque accès est inscrit au journal d'audit.</span>
             </div>
             <div class="security-item">
               <strong>Zéro publicité, zéro revente</strong>
-              <span>Les informations des familles et la comptabilité de l'école restent votre propriété exclusive à 100 %.</span>
+              <span>Les informations des familles, les notes et la comptabilité de l'école restent votre propriété exclusive à 100 %.</span>
             </div>
           </div>
         </section>
 
         <aside class="cta-panel">
           <div>
-            <h3>Testez WaselEdu maintenant — sans créer de compte</h3>
+            <h3>Découvrez WaselEdu en direct ou demandez une démo</h3>
             <p>
-              Rendez-vous sur la page de connexion et cliquez sur <strong>« Découvrir sans compte »</strong> pour explorer l'application en tant que Directeur, Enseignant ou Parent, puis inscrivez votre établissement pour profiter de votre 1er trimestre offert.
+              Explorez la visite interactive multi-rôles sur <strong>/accueil</strong>, envoyez-nous une demande via le formulaire de contact, ou inscrivez directement votre établissement sur <strong>/register-school</strong> pour profiter du 1er trimestre offert.
             </p>
           </div>
           <div class="cta-contact">
-            <strong>Demander une démo sur site</strong>
-            Portail Web : <b>/accueil</b> &amp; <b>/login</b><br />
-            Disponibilité : Dimanche – Jeudi<br />
-            Accompagnement import CSV inclus
+            <strong>Passer à l'action</strong>
+            Visite &amp; Contact : <b>/accueil#contact</b><br />
+            Inscription école : <b>/register-school</b><br />
+            Disponibilité : Dimanche – Jeudi (Import Excel inclus)
           </div>
         </aside>
       </div>
