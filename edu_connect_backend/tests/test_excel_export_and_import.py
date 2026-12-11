@@ -162,19 +162,42 @@ def test_build_grades_excel_single_student_keeps_class_rank():
 
 
 def test_xlsx_student_import_roundtrip_and_dates():
+    from app.modules.schools.routers.admin_shared import _matricule_from_csv_row, is_valid_matricule
+    from app.modules.schools.routers.setup import TEMPLATE_ROWS
+    from app.modules.users.schemas import StudentCreate
+
     rows = [
-        ("prenom", "nom", "classe", "date_naissance", "lieu_naissance"),
-        ("Amina", "Benali", "1AM-A", "2012-05-14", "Alger"),
-        ("Yacine", "Haddad", "1AM-A", "03/11/2012", "Oran"),
+        ("matricule", "prenom", "nom", "classe", "date_naissance", "lieu_naissance"),
+        ("1001234567890123", "Amina", "Benali", "1AM-A", "2012-05-14", "Alger"),
+        ("1001234567890124", "Yacine", "Haddad", "1AM-A", "03/11/2012", "Oran"),
     ]
     xlsx_bytes = build_student_import_template_xlsx(rows)
     parsed = read_xlsx_rows(xlsx_bytes)
     assert len(parsed) == 2
+    assert parsed[0]["matricule"] == "1001234567890123"
     assert parsed[0]["prenom"] == "Amina"
     assert parsed[0]["lieu_naissance"] == "Alger"
     assert parse_flexible_date(parsed[0]["date_naissance"]) == date(2012, 5, 14)
     assert parse_flexible_date(parsed[1]["date_naissance"]) == date(2012, 11, 3)
     assert parse_flexible_date("41043") == date(2012, 5, 14)
+
+    # Default template includes 16-digit matricule column
+    assert "matricule" in TEMPLATE_ROWS[0]
+    assert is_valid_matricule(TEMPLATE_ROWS[1][0])
+
+    # Flexible 16-digit serial number / matricule header matching & Excel numeric cleanup
+    assert _matricule_from_csv_row({"Numéro de série": "1001 2345 6789 0123"}) == "1001234567890123"
+    assert _matricule_from_csv_row({"numero_serie": "1001234567890123.0"}) == "1001234567890123"
+    assert _matricule_from_csv_row({"الرقم التسلسلي": "1001234567890123"}) == "1001234567890123"
+    assert _matricule_from_csv_row({"serial_number": "1.00123456789012E+15"}) == "1001234567890120"
+    assert is_valid_matricule("1001234567890123")
+    assert not is_valid_matricule("123456")
+
+    # StudentCreate validates optional 16-digit matricule
+    ok_student = StudentCreate(full_name="Amina Benali", matricule="1001 2345 6789 0123")
+    assert ok_student.matricule == "1001234567890123"
+    with pytest.raises(ValidationError):
+        StudentCreate(full_name="Amina Benali", matricule="12345")
 
 
 def test_grade_create_validates_grade_type():

@@ -1,3 +1,4 @@
+import re
 from urllib.parse import urlparse
 from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator
 from datetime import date, datetime
@@ -47,6 +48,17 @@ class UserUpdate(BaseModel):
 
 # ─── Students ─────────────────────────────────────────────────────────────────
 
+def _validate_optional_matricule(value: str | None) -> str | None:
+    if value is None:
+        return None
+    cleaned = re.sub(r"[\s-]+", "", value.strip())
+    if not cleaned:
+        return None
+    if not re.fullmatch(r"\d{16}", cleaned):
+        raise ValueError("Le numero de serie (matricule) doit contenir exactement 16 chiffres.")
+    return cleaned
+
+
 class StudentCreate(BaseModel):
     full_name: str = Field(min_length=1, max_length=255)
     school_id: str | None = None
@@ -55,12 +67,22 @@ class StudentCreate(BaseModel):
     place_of_birth: str | None = Field(default=None, max_length=120)
     class_id: str | None = Field(default=None, max_length=36)
 
+    @field_validator("matricule")
+    @classmethod
+    def check_matricule(cls, value: str | None) -> str | None:
+        return _validate_optional_matricule(value)
+
 
 class StudentUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=1, max_length=255)
     matricule: str | None = Field(default=None, max_length=32)
     date_of_birth: date | None = None
     place_of_birth: str | None = Field(default=None, max_length=120)
+
+    @field_validator("matricule")
+    @classmethod
+    def check_matricule(cls, value: str | None) -> str | None:
+        return _validate_optional_matricule(value)
 
 
 class StudentOut(BaseModel):

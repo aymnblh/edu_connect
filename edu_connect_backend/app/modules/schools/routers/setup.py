@@ -21,10 +21,10 @@ ADMIN_ROLES = {UserRole.principal, UserRole.secretary}
 PARENT_COVERAGE_TARGET = 0.5
 
 TEMPLATE_ROWS = [
-    ("prenom", "nom", "classe", "date_naissance", "lieu_naissance"),
-    ("Amina", "Benali", "1AM-A", "2012-05-14", "Alger"),
-    ("Yacine", "Haddad", "1AM-A", "2012-11-03", "Oran"),
-    ("Nour", "Bensaid", "2AM-B", "2011-02-20", "Constantine"),
+    ("matricule", "prenom", "nom", "classe", "date_naissance", "lieu_naissance"),
+    ("1001234567890123", "Amina", "Benali", "1AM-A", "2012-05-14", "Alger"),
+    ("1001234567890124", "Yacine", "Haddad", "1AM-A", "2012-11-03", "Oran"),
+    ("1001234567890125", "Nour", "Bensaid", "2AM-B", "2011-02-20", "Constantine"),
 ]
 
 

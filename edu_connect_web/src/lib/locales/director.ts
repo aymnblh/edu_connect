@@ -347,9 +347,14 @@ export const directorTranslations: TranslationMap = {
     en: 'Full name',
   },
   'director.students.matricule': {
-    fr: 'Matricule Ministère (رقم التعريف)',
-    ar: 'رقم التعريف الوطني',
-    en: 'Ministry Matricule',
+    fr: 'Numéro de série / Matricule (16 chiffres)',
+    ar: 'رقم التعريف المدرسي (16 رقماً)',
+    en: 'Student serial / Matricule (16 digits)',
+  },
+  'director.toast.importedInvalidMatricules': {
+    fr: '{count} numéro(s) de série ignoré(s) (16 chiffres requis) : {samples}',
+    ar: 'تم تجاهل {count} رقم تعريف غير صالح (يجب أن يتكون من 16 رقماً): {samples}',
+    en: '{count} invalid serial number(s) skipped (16 digits required): {samples}',
   },
   'director.students.importMinistrySheet': {
     fr: 'Importer fichier Ministère',

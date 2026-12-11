@@ -123,7 +123,14 @@ export default function DirectorStudentsTab({
       const formData = new FormData();
       formData.append('file', file);
       const res = await api.post('/admin/import/students', formData);
-      return res.data as { imported: number; skipped: number; assigned?: number; unknown_classes?: string[] };
+      return res.data as {
+        imported: number;
+        updated?: number;
+        skipped: number;
+        assigned?: number;
+        unknown_classes?: string[];
+        invalid_matricules?: string[];
+      };
     },
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['director-students'] });
@@ -132,6 +139,15 @@ export default function DirectorStudentsTab({
       if (result.assigned) addToast(t('director.toast.importedAssigned', { count: result.assigned }), 'success');
       if (result.unknown_classes?.length) {
         addToast(t('director.toast.importedUnknownClasses', { classes: result.unknown_classes.join(', ') }), 'error');
+      }
+      if (result.invalid_matricules?.length) {
+        addToast(
+          t('director.toast.importedInvalidMatricules', {
+            count: result.invalid_matricules.length,
+            samples: result.invalid_matricules.slice(0, 3).join(', '),
+          }),
+          'error',
+        );
       }
       if (fileInputRef.current) fileInputRef.current.value = '';
     },
@@ -785,9 +801,17 @@ export default function DirectorStudentsTab({
               <input
                 id="student-matricule"
                 className="form-input"
+                inputMode="numeric"
+                maxLength={16}
+                pattern="\d{16}"
                 placeholder="1001116380138700"
                 value={studentForm.matricule}
-                onChange={(e) => setStudentForm((cur) => ({ ...cur, matricule: e.target.value }))}
+                onChange={(e) =>
+                  setStudentForm((cur) => ({
+                    ...cur,
+                    matricule: e.target.value.replace(/\D/g, '').slice(0, 16),
+                  }))
+                }
               />
             </div>
             <div className="admin-form-grid">

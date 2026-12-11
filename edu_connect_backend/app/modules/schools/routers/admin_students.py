@@ -49,6 +49,7 @@ from .admin_shared import (
     _class_name_from_csv_row,
     _matricule_from_csv_row,
     _student_name_from_csv_row,
+    is_valid_matricule,
 )
 
 router = APIRouter()
@@ -350,20 +351,32 @@ async def import_students(
             )
 
     current_year_suffix = str(datetime.now().year)[2:]
-    existing_codes_rows = (
+    existing_students = (
         await db.execute(
-            select(Student.student_id).where(
-                Student.school_id == current_user.school_id,
-                Student.student_id.is_not(None),
-            )
+            select(Student).where(Student.school_id == current_user.school_id)
         )
     ).scalars().all()
-    used_codes: set[str] = {code for code in existing_codes_rows if code}
+    used_codes: set[str] = {s.student_id for s in existing_students if s.student_id}
+    existing_by_matricule: dict[str, Student] = {
+        s.matricule.strip(): s for s in existing_students if s.matricule and s.matricule.strip()
+    }
+    existing_memberships: set[tuple[str, str]] = {
+        (cid, sid)
+        for cid, sid in (
+            await db.execute(
+                select(ClassMember.class_id, ClassMember.student_id).where(
+                    ClassMember.school_id == current_user.school_id
+                )
+            )
+        ).all()
+    }
     existing_count = len(used_codes)
     import_count = 0
+    updated_count = 0
     skipped_count = 0
     assigned_count = 0
     unknown_classes: set[str] = set()
+    invalid_matricules: list[str] = []
     classes_by_name = {
         name.strip().lower(): class_id
         for class_id, name in (
@@ -373,55 +386,84 @@ async def import_students(
     for row in rows:
         name = _student_name_from_csv_row(row)
         if name:
-            # Generate Unique Human-Readable Student ID
-            serial = existing_count + import_count + 1
-            while True:
-                student_id_code = f"{prefix}{current_year_suffix}-{serial:03d}"
-                if student_id_code not in used_codes:
-                    used_codes.add(student_id_code)
-                    break
-                serial += 1
-            
-            # Generate 6-digit random PIN
-            pin = f"{secrets.randbelow(1_000_000):06d}"
             birth_date = parse_flexible_date(_birth_date_from_csv_row(row))
             birth_place = _birth_place_from_csv_row(row) or None
-            matricule_val = _matricule_from_csv_row(row) or None
+            raw_matricule = _matricule_from_csv_row(row) or None
+            matricule_val: str | None = None
+            if raw_matricule:
+                if is_valid_matricule(raw_matricule):
+                    matricule_val = raw_matricule
+                else:
+                    invalid_matricules.append(f"{name} ({raw_matricule})")
 
-            student = Student(
-                id=str(uuid.uuid4()),
-                full_name=name, 
-                school_id=current_user.school_id,
-                student_id=student_id_code,
-                matricule=matricule_val,
-                linking_pin=pin,
-                date_of_birth=birth_date,
-                place_of_birth=birth_place,
-            )
-            db.add(student)
-            import_count += 1
+            existing_student = existing_by_matricule.get(matricule_val) if matricule_val else None
+            if existing_student is not None:
+                student = existing_student
+                changed = False
+                if birth_date and not student.date_of_birth:
+                    student.date_of_birth = birth_date
+                    changed = True
+                if birth_place and not student.place_of_birth:
+                    student.place_of_birth = birth_place
+                    changed = True
+                if changed:
+                    updated_count += 1
+                else:
+                    skipped_count += 1
+            else:
+                # Generate Unique Human-Readable Student ID
+                serial = existing_count + import_count + 1
+                while True:
+                    student_id_code = f"{prefix}{current_year_suffix}-{serial:03d}"
+                    if student_id_code not in used_codes:
+                        used_codes.add(student_id_code)
+                        break
+                    serial += 1
+
+                # Generate 6-digit random PIN
+                pin = f"{secrets.randbelow(1_000_000):06d}"
+
+                student = Student(
+                    id=str(uuid.uuid4()),
+                    full_name=name,
+                    school_id=current_user.school_id,
+                    student_id=student_id_code,
+                    matricule=matricule_val,
+                    linking_pin=pin,
+                    date_of_birth=birth_date,
+                    place_of_birth=birth_place,
+                )
+                db.add(student)
+                if matricule_val:
+                    existing_by_matricule[matricule_val] = student
+                import_count += 1
+
             class_name = _class_name_from_csv_row(row)
             if class_name:
                 class_id = classes_by_name.get(class_name.lower())
                 if class_id:
-                    db.add(ClassMember(school_id=current_user.school_id, class_id=class_id, student_id=student.id))
-                    assigned_count += 1
+                    if (class_id, student.id) not in existing_memberships:
+                        db.add(ClassMember(school_id=current_user.school_id, class_id=class_id, student_id=student.id))
+                        existing_memberships.add((class_id, student.id))
+                        assigned_count += 1
                 else:
                     unknown_classes.add(class_name)
         else:
             skipped_count += 1
-            
+
     # Lock the prefix after the first mass import
     if import_count > 0 and school and not school.prefix_locked:
         school.prefix_locked = True
-        
+
     await db.commit()
     return {
         "status": "success",
         "imported": import_count,
+        "updated": updated_count,
         "skipped": skipped_count,
         "assigned": assigned_count,
         "unknown_classes": sorted(unknown_classes),
+        "invalid_matricules": invalid_matricules[:20],
     }
 
 

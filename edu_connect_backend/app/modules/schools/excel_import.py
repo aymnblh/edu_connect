@@ -156,16 +156,18 @@ def build_student_import_template_xlsx(rows: list[tuple[str, ...]]) -> bytes:
             "valign": "vcenter",
         }
     )
-    cell_fmt = workbook.add_format({"border": 1, "valign": "vcenter"})
+    cell_fmt = workbook.add_format({"border": 1, "valign": "vcenter", "num_format": "@"})
 
     for row_idx, row in enumerate(rows):
         fmt = header_fmt if row_idx == 0 else cell_fmt
         for col_idx, val in enumerate(row):
             sheet.write_string(row_idx, col_idx, csv_safe_cell(val), fmt)
 
-    widths = [18, 18, 14, 16, 20]
-    for col_idx, width in enumerate(widths):
-        sheet.set_column(col_idx, col_idx, width)
+    default_widths = [22, 18, 18, 14, 16, 20]
+    col_count = len(rows[0]) if rows else len(default_widths)
+    for col_idx in range(col_count):
+        width = default_widths[col_idx] if col_idx < len(default_widths) else 18
+        sheet.set_column(col_idx, col_idx, width, cell_fmt)
     sheet.set_row(0, 24)
     workbook.close()
     return output.getvalue()

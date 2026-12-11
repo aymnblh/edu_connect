@@ -6,6 +6,8 @@ import string
 import uuid
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal, InvalidOperation
+import re
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from pydantic import BaseModel, EmailStr
@@ -285,15 +287,68 @@ def _birth_place_from_csv_row(row: dict[str | None, str | None]) -> str:
     )
 
 
+def _clean_serial_value(raw: str) -> str:
+    val = raw.strip()
+    if not val:
+        return ""
+    # Strip trailing ".0" produced when Excel stores integer serial numbers as floats
+    if re.fullmatch(r"\d+\.0+", val):
+        val = val.split(".", 1)[0]
+    elif re.fullmatch(r"\d+(?:\.\d+)?[eE][+-]?\d+", val):
+        try:
+            dec = Decimal(val)
+            if dec == dec.to_integral_value():
+                val = format(dec.to_integral_value(), "f")
+        except InvalidOperation:
+            pass
+    # Strip spaces or dashes inside 16-digit serial numbers (e.g. "1001 2345 6789 0123")
+    compact = re.sub(r"[\s-]+", "", val)
+    if compact.isdigit():
+        val = compact
+    return val[:32]
+
+
+def is_valid_matricule(value: str | None) -> bool:
+    return bool(value and re.fullmatch(r"\d{16}", value))
+
+
 def _matricule_from_csv_row(row: dict[str | None, str | None]) -> str:
     normalized = _normalized_csv_row(row)
-    return (
+    raw = (
         normalized.get("matricule")
-        or normalized.get("رقم_التعريف")
-        or normalized.get("رقم_التسجيل")
         or normalized.get("numero_matricule")
+        or normalized.get("numéro_matricule")
+        or normalized.get("n_matricule")
+        or normalized.get("n°_matricule")
+        or normalized.get("numero_serie")
+        or normalized.get("numéro_série")
+        or normalized.get("numero_de_serie")
+        or normalized.get("numéro_de_série")
+        or normalized.get("num_serie")
+        or normalized.get("no_serie")
+        or normalized.get("n_serie")
+        or normalized.get("n°_serie")
+        or normalized.get("n°_série")
+        or normalized.get("serie")
+        or normalized.get("série")
+        or normalized.get("serial")
+        or normalized.get("serial_number")
+        or normalized.get("student_serial")
+        or normalized.get("code_eleve")
+        or normalized.get("code_élève")
+        or normalized.get("id_eleve")
+        or normalized.get("id_élève")
+        or normalized.get("student_id")
+        or normalized.get("identifiant")
+        or normalized.get("رقم_التعريف")
+        or normalized.get("رقم_التعريف_المدرسي")
+        or normalized.get("رقم_التسجيل")
+        or normalized.get("الرقم_التسلسلي")
+        or normalized.get("رقم_تسلسلي")
+        or normalized.get("رقم_التلميذ")
         or ""
-    ).strip()
+    )
+    return _clean_serial_value(raw)
 
 
 def _email_from_csv_row(row: dict[str | None, str | None]) -> str:
