@@ -1,12 +1,14 @@
 import uuid
 from app.modules.schools.calendar import algerian_trimesters, school_year_label
 from datetime import datetime, timezone
+from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.core.rls import set_auth_lookup_email, set_request_rls_context
 from app.db.database import get_db
-from app.models import School, User, UserRole, Course, Semester
+from app.models import ContactRequest, School, User, UserRole, Course, Semester
 from app.modules.schools.referral import new_referral_code
 from app.schemas import SchoolRegistration, UserOut
 from app.core.security import get_password_hash_async
@@ -121,3 +123,68 @@ async def register_school(
 
     await db.commit()
     return {"status": "success", "message": "Établissement créé. En attente d'activation.", "school_id": school.id}
+
+
+class PublicContactPayload(BaseModel):
+    full_name: str = Field(min_length=2, max_length=120)
+    email: EmailStr
+    phone: str | None = Field(default=None, max_length=40)
+    school_name: str | None = Field(default=None, max_length=180)
+    subject: Literal["demo", "pricing", "partnership", "support", "other"] = "demo"
+    message: str = Field(min_length=10, max_length=3000)
+    website: str | None = Field(default=None, max_length=120)
+
+
+@router.post("/contact", status_code=status.HTTP_201_CREATED)
+async def submit_contact_request(
+    payload: PublicContactPayload,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    """Public contact form submission from the landing page (/accueil)."""
+    ip_address = getattr(request.state, "ip_address", "unknown")
+    await check_rate_limit(
+        f"contact_request:ip:{ip_address}",
+        limit=5,
+        window_seconds=3600,
+    )
+    normalized_email = str(payload.email).strip().lower()
+    await check_rate_limit(
+        f"contact_request:{ip_address}:{hashlib.sha256(normalized_email.encode()).hexdigest()}",
+        limit=3,
+        window_seconds=3600,
+    )
+
+    # Honeypot trap for automated bots: pretend success without storing.
+    if payload.website and payload.website.strip():
+        return {"status": "success", "message": "Votre message a bien été envoyé."}
+
+    full_name = payload.full_name.strip()
+    message = payload.message.strip()
+    if len(full_name) < 2 or len(message) < 10:
+        raise HTTPException(
+            status_code=400,
+            detail="Veuillez renseigner votre nom complet et un message d'au moins 10 caractères.",
+        )
+
+    phone = payload.phone.strip() if payload.phone and payload.phone.strip() else None
+    school_name = payload.school_name.strip() if payload.school_name and payload.school_name.strip() else None
+
+    contact = ContactRequest(
+        id=str(uuid.uuid4()),
+        full_name=full_name,
+        email=normalized_email,
+        phone=phone,
+        school_name=school_name,
+        subject=payload.subject,
+        message=message,
+        status="new",
+        ip_address=ip_address if ip_address != "unknown" else None,
+    )
+    db.add(contact)
+    await db.commit()
+    return {
+        "status": "success",
+        "message": "Votre message a bien été envoyé. Notre équipe vous répondra rapidement.",
+        "id": contact.id,
+    }

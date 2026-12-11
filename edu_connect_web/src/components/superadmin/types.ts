@@ -1,4 +1,4 @@
-export type SuperAdminTab = 'schools' | 'users' | 'broadcasts' | 'audit';
+export type SuperAdminTab = 'schools' | 'users' | 'broadcasts' | 'contacts' | 'audit';
 
 export interface School {
   id: string;
@@ -94,6 +94,18 @@ export interface PlatformBroadcast {
   announcements_created: number;
   school_names: string[];
   author_name: string | null;
+  created_at: string;
+}
+
+export interface ContactRequestItem {
+  id: string;
+  full_name: string;
+  email: string;
+  phone: string | null;
+  school_name: string | null;
+  subject: string;
+  message: string;
+  status: 'new' | 'contacted' | 'archived' | string;
   created_at: string;
 }
 

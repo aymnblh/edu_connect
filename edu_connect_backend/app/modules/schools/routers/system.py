@@ -38,11 +38,12 @@ from app.models import (
 from app.modules.schools.calendar import algerian_trimesters, school_year_label
 from app.modules.schools.referral import apply_activation_benefits, new_referral_code
 from app.modules.schools.routers.admin_shared import ALGERIAN_CORE_SUBJECTS
-from app.modules.schools.routers import system_broadcasts, system_users
+from app.modules.schools.routers import system_broadcasts, system_contacts, system_users
 
 router = APIRouter(prefix="/system", tags=["System Administration"])
 router.include_router(system_users.router)
 router.include_router(system_broadcasts.router)
+router.include_router(system_contacts.router)
 
 TERMS_VERSION = "privacy-terms-2026-10-24"
 

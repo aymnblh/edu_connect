@@ -96,6 +96,11 @@ export const commonTranslations: TranslationMap = {
     ar: 'حذف',
     en: 'Delete',
   },
+  'common.refresh': {
+    fr: 'Actualiser',
+    ar: 'تحديث',
+    en: 'Refresh',
+  },
   'nav.announcements': {
     fr: 'Annonces et calendrier',
     ar: 'الإعلانات والتقويم',
@@ -560,6 +565,11 @@ export const commonTranslations: TranslationMap = {
     fr: 'Annonces globales',
     ar: 'إعلانات المنصة',
     en: 'Platform broadcasts',
+  },
+  'nav.superAdminContacts': {
+    fr: 'Demandes de contact',
+    ar: 'طلبات التواصل',
+    en: 'Contact requests',
   },
   'nav.legal': {
     fr: 'Mentions légales',

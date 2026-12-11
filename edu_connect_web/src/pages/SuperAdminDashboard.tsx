@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   Activity,
   Building,
+  Mail,
   Megaphone,
   PlusCircle,
   ScrollText,
@@ -13,6 +14,7 @@ import { api } from '../lib/api';
 import { useLocale } from '../lib/i18n';
 import SuperAdminAuditTab from '../components/superadmin/SuperAdminAuditTab';
 import SuperAdminBroadcastsTab from '../components/superadmin/SuperAdminBroadcastsTab';
+import SuperAdminContactsTab from '../components/superadmin/SuperAdminContactsTab';
 import SuperAdminSchoolsTab from '../components/superadmin/SuperAdminSchoolsTab';
 import SuperAdminUsersTab from '../components/superadmin/SuperAdminUsersTab';
 import type { AppReadiness, School, SuperAdminTab, Toast } from '../components/superadmin/types';
@@ -28,12 +30,14 @@ const TABS: Array<{
   { id: 'schools', route: '/superadmin', labelKey: 'nav.schoolManagement', icon: Building },
   { id: 'users', route: '/superadmin/users', labelKey: 'nav.superAdminUsers', icon: Users },
   { id: 'broadcasts', route: '/superadmin/broadcasts', labelKey: 'nav.superAdminBroadcasts', icon: Megaphone },
+  { id: 'contacts', route: '/superadmin/contacts', labelKey: 'nav.superAdminContacts', icon: Mail },
   { id: 'audit', route: '/superadmin/audit', labelKey: 'nav.auditLog', icon: ScrollText },
 ];
 
 function tabFromPath(pathname: string): SuperAdminTab {
   if (pathname.startsWith('/superadmin/users')) return 'users';
   if (pathname.startsWith('/superadmin/broadcasts')) return 'broadcasts';
+  if (pathname.startsWith('/superadmin/contacts')) return 'contacts';
   if (pathname.startsWith('/superadmin/audit')) return 'audit';
   return 'schools';
 }
@@ -157,6 +161,8 @@ export default function SuperAdminDashboard() {
       {activeTab === 'users' && <SuperAdminUsersTab schools={schoolList} addToast={addToast} />}
 
       {activeTab === 'broadcasts' && <SuperAdminBroadcastsTab schools={schoolList} addToast={addToast} />}
+
+      {activeTab === 'contacts' && <SuperAdminContactsTab addToast={addToast} />}
 
       {activeTab === 'audit' && <SuperAdminAuditTab schools={schoolList} addToast={addToast} />}
     </div>

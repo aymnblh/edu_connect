@@ -26,6 +26,7 @@ import {
   PricingPillarsGrid,
 } from '../components/landing/PricingSections';
 import RolePreviewShowcase from '../components/landing/RolePreviewShowcase';
+import LandingContactSection from '../components/landing/LandingContactSection';
 import { useWorkspace } from '../contexts/useWorkspace';
 import { api } from '../lib/api';
 import { establishUserSession } from '../lib/authSession';
@@ -104,6 +105,7 @@ export default function Landing() {
             <a href="#modules" onClick={() => setMobileMenuOpen(false)}>{t('landing.nav.modules')}</a>
             <a href="#comparatif" onClick={() => setMobileMenuOpen(false)}>{t('landing.nav.compare')}</a>
             <a href="#faq" onClick={() => setMobileMenuOpen(false)}>{t('landing.nav.faq')}</a>
+            <a href="#contact" onClick={() => setMobileMenuOpen(false)}>{t('landing.nav.contact')}</a>
             <div className="landing-nav-mobile-actions">
               <InstallAppButton variant="nav" onAfterClick={() => setMobileMenuOpen(false)} />
               <Link to="/login" className="btn btn-secondary" onClick={() => setMobileMenuOpen(false)}>
@@ -327,6 +329,8 @@ export default function Landing() {
           <DirectorFaqSection id="faq" />
         </div>
 
+        <LandingContactSection id="contact" />
+
         <section className="landing-final-cta">
           <div className="landing-final-cta-card">
             <div>
@@ -340,11 +344,9 @@ export default function Landing() {
               <Link to="/login" className="btn btn-secondary landing-cta-ghost">
                 {t('landing.nav.login')}
               </Link>
-              {SALES_EMAIL && (
-                <a className="btn btn-secondary landing-cta-ghost" href={`mailto:${SALES_EMAIL}`}>
-                  {t('pricing.contact')}
-                </a>
-              )}
+              <a className="btn btn-secondary landing-cta-ghost" href="#contact">
+                {t('pricing.contact')}
+              </a>
             </div>
           </div>
         </section>

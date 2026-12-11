@@ -1111,4 +1111,274 @@ export const landingTranslations: TranslationMap = {
     ar: 'الخصوصية وشروط الاستخدام',
     en: 'Privacy & Terms',
   },
+  'landing.nav.contact': {
+    fr: 'Contact',
+    ar: 'اتصل بنا',
+    en: 'Contact',
+  },
+  'landing.contact.eyebrow': {
+    fr: 'Nous contacter',
+    ar: 'تواصل معنا',
+    en: 'Contact us',
+  },
+  'landing.contact.title': {
+    fr: 'Une question ou envie d\'une démonstration personnalisée ?',
+    ar: 'لديك سؤال أو ترغب في عرض توضيحي مخصص لمدرستك؟',
+    en: 'Have a question or want a personalized demo?',
+  },
+  'landing.contact.subtitle': {
+    fr: 'Laissez-nous vos coordonnées et notre équipe vous recontacte rapidement pour accompagner votre établissement.',
+    ar: 'اترك لنا بياناتك وسيتواصل معك فريقنا في أقرب وقت لمرافقة مؤسستك.',
+    en: 'Leave your details and our team will get back to you promptly to support your school.',
+  },
+  'landing.contact.asideTitle': {
+    fr: 'Parlons de votre école',
+    ar: 'لنتحدث عن مؤسستك',
+    en: 'Let\'s talk about your school',
+  },
+  'landing.contact.asideCopy': {
+    fr: 'Que vous gériez une école primaire, un collège, un lycée privé ou un groupe scolaire, nous adaptons la mise en place à votre organisation.',
+    ar: 'سواء كنت تدير مدرسة ابتدائية أو متوسطة أو ثانوية خاصة أو مجمعا تربويا، نكيف الإطلاق حسب احتياجاتك.',
+    en: 'Whether you run a private primary school, middle school, high school or school group, we tailor onboarding to your workflow.',
+  },
+  'landing.contact.h1Title': {
+    fr: 'Réponse sous 24h ouvrées',
+    ar: 'رد خلال 24 ساعة عمل',
+    en: 'Reply within 24 business hours',
+  },
+  'landing.contact.h1Copy': {
+    fr: 'Un interlocuteur dédié répond par téléphone, WhatsApp ou email.',
+    ar: 'يتواصل معك مستشار مخصص عبر الهاتف أو واتساب أو البريد الإلكتروني.',
+    en: 'A dedicated advisor replies by phone, WhatsApp or email.',
+  },
+  'landing.contact.h2Title': {
+    fr: 'Démo adaptée à votre établissement',
+    ar: 'عرض مخصص لمؤسستك',
+    en: 'Tailored school walkthrough',
+  },
+  'landing.contact.h2Copy': {
+    fr: 'Présentation en direct de 15 minutes avec exemple de bulletin et import Excel.',
+    ar: 'عرض مباشر لمدة 15 دقيقة مع مثال لكشف النقاط واستيراد ملفات إكسل.',
+    en: '15-minute live walkthrough with sample report cards and Excel import.',
+  },
+  'landing.contact.h3Title': {
+    fr: 'Accompagnement de bout en bout',
+    ar: 'مرافقة شاملة عند الإطلاق',
+    en: 'End-to-end onboarding support',
+  },
+  'landing.contact.h3Copy': {
+    fr: 'Aide à la configuration des classes, du personnel et des accès parents.',
+    ar: 'مساعدة في إعداد الأقسام والطاقم التربوي وتفعيل حسابات الأولياء.',
+    en: 'Hands-on help setting up classes, staff and parent access codes.',
+  },
+  'landing.contact.directEmailLabel': {
+    fr: 'Ou écrivez-nous directement :',
+    ar: 'أو راسلنا مباشرة عبر البريد:',
+    en: 'Or write to us directly:',
+  },
+  'landing.contact.fullName': {
+    fr: 'Nom complet',
+    ar: 'الاسم الكامل',
+    en: 'Full name',
+  },
+  'landing.contact.fullNamePlaceholder': {
+    fr: 'Ex. Karim Benali',
+    ar: 'مثال: كريم بن علي',
+    en: 'e.g. Karim Benali',
+  },
+  'landing.contact.email': {
+    fr: 'Adresse email',
+    ar: 'البريد الإلكتروني',
+    en: 'Email address',
+  },
+  'landing.contact.emailPlaceholder': {
+    fr: 'direction@ecole.dz',
+    ar: 'direction@ecole.dz',
+    en: 'director@school.dz',
+  },
+  'landing.contact.phone': {
+    fr: 'Téléphone (optionnel)',
+    ar: 'رقم الهاتف (اختياري)',
+    en: 'Phone (optional)',
+  },
+  'landing.contact.phonePlaceholder': {
+    fr: '05XX XX XX XX',
+    ar: '05XX XX XX XX',
+    en: '05XX XX XX XX',
+  },
+  'landing.contact.schoolName': {
+    fr: 'Établissement (optionnel)',
+    ar: 'اسم المؤسسة (اختياري)',
+    en: 'School name (optional)',
+  },
+  'landing.contact.schoolNamePlaceholder': {
+    fr: 'Ex. École Privée El Amel',
+    ar: 'مثال: مدرسة الأمل الخاصة',
+    en: 'e.g. El Amel Private School',
+  },
+  'landing.contact.subject': {
+    fr: 'Objet de votre demande',
+    ar: 'موضوع الطلب',
+    en: 'Subject',
+  },
+  'landing.contact.subjectDemo': {
+    fr: 'Demander une démonstration',
+    ar: 'طلب عرض توضيحي',
+    en: 'Request a demo',
+  },
+  'landing.contact.subjectPricing': {
+    fr: 'Tarifs et devis',
+    ar: 'الأسعار وعرض السعر',
+    en: 'Pricing & quote',
+  },
+  'landing.contact.subjectPartnership': {
+    fr: 'Partenariat / Groupe scolaire',
+    ar: 'شراكة / مجمع مدرسي',
+    en: 'Partnership / School group',
+  },
+  'landing.contact.subjectSupport': {
+    fr: 'Support technique',
+    ar: 'الدعم التقني',
+    en: 'Technical support',
+  },
+  'landing.contact.subjectOther': {
+    fr: 'Autre question',
+    ar: 'سؤال آخر',
+    en: 'Other inquiry',
+  },
+  'landing.contact.message': {
+    fr: 'Votre message',
+    ar: 'رسالتك',
+    en: 'Your message',
+  },
+  'landing.contact.messagePlaceholder': {
+    fr: 'Précisez votre besoin, le nombre d\'élèves approximatif ou vos disponibilités pour un appel...',
+    ar: 'اشرح احتياجاتك، العدد التقريبي للتلاميذ أو أوقات توفرك للاتصال...',
+    en: 'Tell us about your needs, approximate student count, or best time to reach you...',
+  },
+  'landing.contact.submit': {
+    fr: 'Envoyer le message',
+    ar: 'إرسال الرسالة',
+    en: 'Send message',
+  },
+  'landing.contact.sending': {
+    fr: 'Envoi en cours...',
+    ar: 'جارٍ الإرسال...',
+    en: 'Sending...',
+  },
+  'landing.contact.successTitle': {
+    fr: 'Merci, votre message a bien été envoyé !',
+    ar: 'شكراً، تم إرسال رسالتك بنجاح!',
+    en: 'Thank you, your message has been sent!',
+  },
+  'landing.contact.successCopy': {
+    fr: 'Notre équipe a bien reçu votre demande et vous répondra très prochainement.',
+    ar: 'تلقى فريقنا طلبك وسيتواصل معك في أقرب وقت.',
+    en: 'Our team has received your inquiry and will get back to you shortly.',
+  },
+  'landing.contact.sendAnother': {
+    fr: 'Envoyer un autre message',
+    ar: 'إرسال رسالة أخرى',
+    en: 'Send another message',
+  },
+  'landing.contact.errorName': {
+    fr: 'Veuillez saisir votre nom complet (au moins 2 caractères).',
+    ar: 'يرجى إدخال اسمك الكامل (حرفين على الأقل).',
+    en: 'Please enter your full name (at least 2 characters).',
+  },
+  'landing.contact.errorEmail': {
+    fr: 'Veuillez saisir une adresse email valide.',
+    ar: 'يرجى إدخال بريد إلكتروني صحيح.',
+    en: 'Please enter a valid email address.',
+  },
+  'landing.contact.errorMessage': {
+    fr: 'Veuillez rédiger un message d\'au moins 10 caractères.',
+    ar: 'يرجى كتابة رسالة تحتوي على 10 أحرف على الأقل.',
+    en: 'Please write a message of at least 10 characters.',
+  },
+  'landing.contact.errorRateLimit': {
+    fr: 'Trop de tentatives. Veuillez réessayer un peu plus tard.',
+    ar: 'عدد محاولات كبير. يرجى المحاولة لاحقاً.',
+    en: 'Too many requests. Please try again later.',
+  },
+  'landing.contact.errorGeneric': {
+    fr: 'Impossible d\'envoyer le message pour le moment. Veuillez réessayer.',
+    ar: 'تعذر إرسال الرسالة حالياً. يرجى المحاولة مرة أخرى.',
+    en: 'Unable to send your message right now. Please try again.',
+  },
+  'superadmin.contacts.title': {
+    fr: 'Demandes de contact',
+    ar: 'طلبات التواصل',
+    en: 'Contact requests',
+  },
+  'superadmin.contacts.subtitle': {
+    fr: 'Messages envoyés depuis le formulaire public « Découvrir la plateforme ».',
+    ar: 'الرسائل المرسلة من نموذج التواصل في الصفحة العامة للمنصة.',
+    en: 'Messages submitted from the public landing page contact form.',
+  },
+  'superadmin.contacts.empty': {
+    fr: 'Aucune demande de contact pour ce filtre.',
+    ar: 'لا توجد طلبات تواصل لهذا الفلتر.',
+    en: 'No contact requests for this filter.',
+  },
+  'superadmin.contacts.filter.all': {
+    fr: 'Toutes',
+    ar: 'الكل',
+    en: 'All',
+  },
+  'superadmin.contacts.filter.new': {
+    fr: 'Nouvelles',
+    ar: 'جديدة',
+    en: 'New',
+  },
+  'superadmin.contacts.filter.contacted': {
+    fr: 'Contactées',
+    ar: 'تم التواصل',
+    en: 'Contacted',
+  },
+  'superadmin.contacts.filter.archived': {
+    fr: 'Archivées',
+    ar: 'مؤرشفة',
+    en: 'Archived',
+  },
+  'superadmin.contacts.status.new': {
+    fr: 'Nouveau',
+    ar: 'جديد',
+    en: 'New',
+  },
+  'superadmin.contacts.status.contacted': {
+    fr: 'Contacté',
+    ar: 'تم التواصل',
+    en: 'Contacted',
+  },
+  'superadmin.contacts.status.archived': {
+    fr: 'Archivé',
+    ar: 'مؤرشف',
+    en: 'Archived',
+  },
+  'superadmin.contacts.markContacted': {
+    fr: 'Marquer comme contacté',
+    ar: 'تحديد كتم التواصل',
+    en: 'Mark as contacted',
+  },
+  'superadmin.contacts.archive': {
+    fr: 'Archiver',
+    ar: 'أرشفة',
+    en: 'Archive',
+  },
+  'superadmin.contacts.statusUpdated': {
+    fr: 'Statut de la demande mis à jour.',
+    ar: 'تم تحديث حالة الطلب.',
+    en: 'Request status updated.',
+  },
+  'superadmin.contacts.deleted': {
+    fr: 'Demande supprimée.',
+    ar: 'تم حذف الطلب.',
+    en: 'Request deleted.',
+  },
+  'superadmin.contacts.actionError': {
+    fr: 'Impossible de mettre à jour la demande.',
+    ar: 'تعذر تحديث الطلب.',
+    en: 'Failed to update the request.',
+  },
 };
