@@ -165,14 +165,16 @@ class ApiService {
         options.headers['X-Device-Id'] = device['id'];
         options.headers['X-Device-Platform'] = device['platform'];
 
-        // 2. Auth Header — validate token before attaching to avoid FormatException
-        // from corrupted values stored in flutter_secure_storage
-        final token = await _readAccessToken();
-        if (token != null && _isValidJwt(token)) {
-          options.headers['Authorization'] = 'Bearer $token';
-        } else if (token != null && !_isValidJwt(token)) {
-          // Corrupted token — clear it so the user can log in fresh
-          await _deleteAccessToken();
+        // 2. Auth Header — skip on public auth/demo endpoints so stale tokens
+        // never interfere, and validate token before attaching.
+        if (!_isPublicAuthEndpoint(options.path)) {
+          final token = await _readAccessToken();
+          if (token != null && _isValidJwt(token)) {
+            options.headers['Authorization'] = 'Bearer $token';
+          } else if (token != null && !_isValidJwt(token)) {
+            // Corrupted token — clear it so the user can log in fresh
+            await _deleteAccessToken();
+          }
         }
 
         handler.next(options);
@@ -288,15 +290,19 @@ class ApiService {
     }
   }
 
-  static bool _isAuthEndpoint(String path) {
+  static bool _isPublicAuthEndpoint(String path) {
     return path.startsWith('/auth/login') ||
-        path.startsWith('/auth/demo-login') ||
+        path.startsWith('/auth/demo') ||
+        path.startsWith('/auth/register') ||
+        path.startsWith('/auth/verify-code') ||
+        path.startsWith('/auth/complete-teacher-code');
+  }
+
+  static bool _isAuthEndpoint(String path) {
+    return _isPublicAuthEndpoint(path) ||
         path.startsWith('/auth/refresh') ||
         path.startsWith('/auth/logout') ||
-        path.startsWith('/auth/set-password') ||
-        path.startsWith('/auth/verify-code') ||
-        path.startsWith('/auth/register-parent-code') ||
-        path.startsWith('/auth/complete-teacher-code');
+        path.startsWith('/auth/set-password');
   }
 
   // ── Convenience wrappers ──────────────────────────────────────────────────

@@ -38,10 +38,40 @@ class AuthRepository {
     return _fetchAndSaveProfile();
   }
 
+  /// Returns the roles allowed for the public read-only demo school,
+  /// or an empty list when the server explicitly disables the demo.
+  /// Retries briefly on transient network/cold-start errors before throwing.
+  Future<List<String>> demoRoles() async {
+    Object? lastError;
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        final response = await _api.get('/auth/demo');
+        if (response is Map && response['enabled'] == true) {
+          final rawRoles = response['roles'];
+          if (rawRoles is List) {
+            final parsed = rawRoles
+                .whereType<String>()
+                .where((r) => r.trim().isNotEmpty)
+                .toList();
+            if (parsed.isNotEmpty) return parsed;
+          }
+          return const ['parent', 'teacher'];
+        }
+        return const [];
+      } catch (e) {
+        lastError = e;
+        if (attempt < 2) {
+          await Future<void>.delayed(Duration(seconds: 2 * (attempt + 1)));
+        }
+      }
+    }
+    throw lastError ?? StateError('Demo check failed');
+  }
+
   /// Whether the server offers the public, read-only demo school.
   Future<bool> demoAvailable() async {
-    final response = await _api.get('/auth/demo');
-    return response is Map && response['enabled'] == true;
+    final roles = await demoRoles();
+    return roles.isNotEmpty;
   }
 
   /// Opens a read-only session on the demo school as [role]

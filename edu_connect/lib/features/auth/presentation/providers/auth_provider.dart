@@ -10,11 +10,19 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
   return AuthRepository();
 });
 
+/// Roles offered by the public demo school. Propagates network errors so the
+/// login screen can show a loading/retry state during server cold starts.
+final publicDemoRolesProvider =
+    FutureProvider.autoDispose<List<String>>((ref) async {
+  return ref.watch(authRepositoryProvider).demoRoles();
+});
+
 /// False when the demo is closed or the server cannot be reached.
 final publicDemoAvailableProvider =
     FutureProvider.autoDispose<bool>((ref) async {
   try {
-    return await ref.watch(authRepositoryProvider).demoAvailable();
+    final roles = await ref.watch(publicDemoRolesProvider.future);
+    return roles.isNotEmpty;
   } catch (_) {
     return false;
   }

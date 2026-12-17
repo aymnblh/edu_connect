@@ -397,13 +397,73 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   ),
                                 ),
                               ).animate().fadeIn(delay: 350.ms),
-                              if (ref
-                                      .watch(publicDemoAvailableProvider)
-                                      .valueOrNull ==
-                                  true) ...[
-                                const SizedBox(height: 20),
-                                _DemoEntry(busy: _isLoading, onOpen: _openDemo),
-                              ],
+                              ref.watch(publicDemoRolesProvider).when(
+                                    loading: () => Padding(
+                                      padding: const EdgeInsets.only(top: 16),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          const SizedBox(
+                                            width: 14,
+                                            height: 14,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            _DText.of(context).checkingDemo,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    error: (_, __) => Padding(
+                                      padding: const EdgeInsets.only(top: 14),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            Icons.visibility_off_outlined,
+                                            size: 16,
+                                            color: colors.mutedText,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Flexible(
+                                            child: Text(
+                                              _DText.of(context).demoUnavailable,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodySmall,
+                                            ),
+                                          ),
+                                          TextButton(
+                                            onPressed: () => ref.invalidate(
+                                              publicDemoRolesProvider,
+                                            ),
+                                            child: Text(
+                                              _DText.of(context).retryDemo,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    data: (roles) => roles.isEmpty
+                                        ? const SizedBox.shrink()
+                                        : Padding(
+                                            padding:
+                                                const EdgeInsets.only(top: 20),
+                                            child: _DemoEntry(
+                                              roles: roles,
+                                              busy: _isLoading,
+                                              onOpen: _openDemo,
+                                            ),
+                                          ),
+                                  ),
                             ],
                           ),
                         ),
@@ -535,15 +595,24 @@ String _passwordVisibilityTooltip(BuildContext context) {
 
 /// Read-only visit of the demo school, offered when the server allows it.
 class _DemoEntry extends StatelessWidget {
+  final List<String> roles;
   final bool busy;
   final Future<void> Function(String role) onOpen;
 
-  const _DemoEntry({required this.busy, required this.onOpen});
+  const _DemoEntry({
+    required this.roles,
+    required this.busy,
+    required this.onOpen,
+  });
 
   @override
   Widget build(BuildContext context) {
     final text = _DText.of(context);
     final theme = Theme.of(context);
+    final hasParent = roles.contains('parent');
+    final hasTeacher = roles.contains('teacher');
+    final hasPrincipal = roles.contains('principal');
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -561,16 +630,24 @@ class _DemoEntry extends StatelessWidget {
           runSpacing: 4,
           alignment: WrapAlignment.spaceEvenly,
           children: [
-            TextButton.icon(
-              onPressed: busy ? null : () => onOpen('parent'),
-              icon: const Icon(Icons.family_restroom),
-              label: Text(text.asParent),
-            ),
-            TextButton.icon(
-              onPressed: busy ? null : () => onOpen('teacher'),
-              icon: const Icon(Icons.co_present_outlined),
-              label: Text(text.asTeacher),
-            ),
+            if (hasPrincipal)
+              TextButton.icon(
+                onPressed: busy ? null : () => onOpen('principal'),
+                icon: const Icon(Icons.admin_panel_settings_outlined),
+                label: Text(text.asPrincipal),
+              ),
+            if (hasTeacher)
+              TextButton.icon(
+                onPressed: busy ? null : () => onOpen('teacher'),
+                icon: const Icon(Icons.co_present_outlined),
+                label: Text(text.asTeacher),
+              ),
+            if (hasParent)
+              TextButton.icon(
+                onPressed: busy ? null : () => onOpen('parent'),
+                icon: const Icon(Icons.family_restroom),
+                label: Text(text.asParent),
+              ),
           ],
         ),
       ],
@@ -594,8 +671,19 @@ class _DText {
       'تصفح مدرسة تجريبية ببيانات وهمية، للاطلاع فقط.',
       'Visitez une ecole de demonstration remplie de donnees fictives, en consultation seulement.',
       'Visit a demo school filled with sample data, view only.');
+  String get asPrincipal =>
+      pick('كمدير', 'En directeur', 'As a principal');
   String get asParent => pick('كولي', 'En parent', 'As a parent');
   String get asTeacher => pick('كأستاذ', 'En enseignant', 'As a teacher');
+  String get checkingDemo => pick(
+      'جاري التحقق من العرض التجريبي...',
+      'Vérification du mode démo...',
+      'Checking demo mode...');
+  String get demoUnavailable => pick(
+      'العرض التجريبي غير متاح مؤقتاً',
+      'Mode démo indisponible',
+      'Demo mode unavailable');
+  String get retryDemo => pick('إعادة المحاولة', 'Réessayer', 'Retry');
   String get readOnly => pick(
       'عرض تجريبي: يمكنك الاطلاع على كل شيء، ولا يُحفظ أي شيء.',
       "Demo : tout est consultable, rien n'est enregistre.",
