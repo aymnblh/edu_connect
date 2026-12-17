@@ -2,6 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models/schedule_model.dart';
 import '../../data/repositories/schedule_repository.dart';
 
+/// Special scheduleProvider key that loads the signed-in teacher's own schedule
+/// across all their classes (`GET /schedule/my`).
+const String kTeacherMyScheduleKey = '__teacher_my__';
+
 // ── Repository ───────────────────────────────────────────────────────────────
 
 final scheduleRepositoryProvider = Provider<ScheduleRepository>((ref) {
@@ -62,7 +66,9 @@ class ScheduleNotifier extends StateNotifier<ScheduleState> {
   Future<void> load() async {
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final slots = await _repo.getClassSchedule(_classId);
+      final slots = _classId == kTeacherMyScheduleKey
+          ? await _repo.getMyTeacherSchedule()
+          : await _repo.getClassSchedule(_classId);
       state = state.copyWith(slots: slots, isLoading: false);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());

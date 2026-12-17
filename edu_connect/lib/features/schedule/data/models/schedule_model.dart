@@ -28,16 +28,17 @@ class CancellationModel {
 
   factory CancellationModel.fromJson(Map<String, dynamic> json) {
     return CancellationModel(
-      id: json['id'] as String,
-      slotId: json['slot_id'] as String,
-      cancelledDate: json['cancelled_date'] as String,
+      id: json['id'] as String? ?? '',
+      slotId: json['slot_id'] as String? ?? '',
+      cancelledDate: json['cancelled_date'] as String? ?? '',
       reason: json['reason'] as String?,
       replacementDate: json['replacement_date'] as String?,
       replacementStartTime: json['replacement_start_time'] as String?,
       replacementEndTime: json['replacement_end_time'] as String?,
       replacementRoom: json['replacement_room'] as String?,
-      cancelledBy: json['cancelled_by'] as String,
-      createdAt: DateTime.parse(json['created_at'] as String),
+      cancelledBy: json['cancelled_by'] as String? ?? '',
+      createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ??
+          DateTime.now(),
     );
   }
 
@@ -104,25 +105,27 @@ class ScheduleSlotModel {
 
   factory ScheduleSlotModel.fromJson(Map<String, dynamic> json) {
     return ScheduleSlotModel(
-      id: json['id'] as String,
-      schoolId: json['school_id'] as String,
-      classId: json['class_id'] as String,
+      id: json['id'] as String? ?? '',
+      schoolId: json['school_id'] as String? ?? '',
+      classId: json['class_id'] as String? ?? '',
       className: json['class_name'] as String?,
       courseId: json['course_id'] as String?,
-      courseName: json['course_name'] as String,
-      teacherId: json['teacher_id'] as String,
+      courseName: json['course_name'] as String? ?? '',
+      teacherId: json['teacher_id'] as String? ?? '',
       teacherName: json['teacher_name'] as String?,
       semesterId: json['semester_id'] as String?,
       semesterName: json['semester_name'] as String?,
-      dayOfWeek: json['day_of_week'] as int,
+      dayOfWeek: (json['day_of_week'] as num?)?.toInt() ?? 0,
       dayName: json['day_name'] as String? ?? '',
-      startTime: json['start_time'] as String,
-      endTime: json['end_time'] as String,
+      startTime: json['start_time'] as String? ?? '',
+      endTime: json['end_time'] as String? ?? '',
       room: json['room'] as String?,
       color: json['color'] as String?,
-      createdBy: json['created_by'] as String,
-      createdAt: DateTime.parse(json['created_at'] as String),
-      updatedAt: DateTime.parse(json['updated_at'] as String),
+      createdBy: json['created_by'] as String? ?? '',
+      createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ??
+          DateTime.now(),
+      updatedAt: DateTime.tryParse(json['updated_at'] as String? ?? '') ??
+          DateTime.now(),
       cancellations: (json['cancellations'] as List<dynamic>? ?? [])
           .map((c) => CancellationModel.fromJson(c as Map<String, dynamic>))
           .toList(),
