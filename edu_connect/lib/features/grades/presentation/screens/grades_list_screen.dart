@@ -129,6 +129,11 @@ class GradesListScreen extends ConsumerWidget {
                               ...sorted.asMap().entries.map(
                                     (entry) => _GradeCard(
                                       grade: entry.value,
+                                      assessmentLabel: entry.value
+                                          .resolveAssessmentLabel(
+                                        sorted,
+                                        text.languageCode,
+                                      ),
                                       index: entry.key,
                                       showStudentName: !user.isParent,
                                       canApprove:
@@ -203,15 +208,23 @@ class GradesListScreen extends ConsumerWidget {
           Theme.of(context).colorScheme.surface.withValues(alpha: 0),
       builder: (ctx) => _AddGradeSheet(
         classId: classId,
-        onSubmit: (studentId, studentName, course, value, comment) async {
+        onSubmit: (
+          studentId,
+          studentName,
+          course,
+          assessment,
+          value,
+          comment,
+        ) async {
           await ref.read(gradesNotifierProvider.notifier).addGrade(
                 classId: classId,
                 studentId: studentId,
                 studentName: studentName,
                 subject: course.courseName ?? '',
                 courseId: course.courseId,
+                gradeType: assessment.apiGradeType,
                 value: value,
-                comment: comment,
+                comment: assessment.formatCommentForSave(comment),
               );
           ref.invalidate(gradesProvider(classId));
           if (ctx.mounted) Navigator.pop(ctx);
@@ -273,52 +286,76 @@ Future<void> _showEditGradeDialog(
   final text = _GradesText.of(context);
   final formKey = GlobalKey<FormState>();
   final scoreCtrl = TextEditingController(text: grade.value.toString());
-  final commentCtrl = TextEditingController(text: grade.comment ?? '');
+  final commentCtrl = TextEditingController(text: grade.cleanedComment ?? '');
+  var selectedAssessment = grade.initialAssessmentOption;
   final saved = await showDialog<bool>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(text.editGrade),
-      content: Form(
-        key: formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextFormField(
-              controller: scoreCtrl,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              validator: (value) {
-                final number =
-                    double.tryParse((value ?? '').trim().replaceAll(',', '.'));
-                if (number == null || number < 0 || number > grade.maxValue) {
-                  return text.scoreRange(grade.maxValue);
-                }
-                return null;
-              },
-              decoration: InputDecoration(
-                labelText: text.scoreOutOf(grade.maxValue),
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDialogState) => AlertDialog(
+        title: Text(text.editGrade),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<GradeAssessmentOption>(
+                initialValue: selectedAssessment,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: text.assessmentType,
+                  prefixIcon: const Icon(Icons.assignment_outlined),
+                ),
+                items: [
+                  for (final option in GradeAssessmentOption.values)
+                    DropdownMenuItem(
+                      value: option,
+                      child: Text(option.label(text.languageCode)),
+                    ),
+                ],
+                onChanged: (value) {
+                  if (value != null) {
+                    setDialogState(() => selectedAssessment = value);
+                  }
+                },
               ),
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: commentCtrl,
-              decoration: InputDecoration(labelText: text.optionalComment),
-            ),
-          ],
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: scoreCtrl,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                validator: (value) {
+                  final number = double.tryParse(
+                      (value ?? '').trim().replaceAll(',', '.'));
+                  if (number == null || number < 0 || number > grade.maxValue) {
+                    return text.scoreRange(grade.maxValue);
+                  }
+                  return null;
+                },
+                decoration: InputDecoration(
+                  labelText: text.scoreOutOf(grade.maxValue),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: commentCtrl,
+                decoration: InputDecoration(labelText: text.optionalComment),
+              ),
+            ],
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(text.cancel),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) Navigator.of(ctx).pop(true);
+            },
+            child: Text(text.save),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(false),
-          child: Text(text.cancel),
-        ),
-        FilledButton(
-          onPressed: () {
-            if (formKey.currentState!.validate()) Navigator.of(ctx).pop(true);
-          },
-          child: Text(text.save),
-        ),
-      ],
     ),
   );
   final score = double.tryParse(scoreCtrl.text.trim().replaceAll(',', '.'));
@@ -331,7 +368,8 @@ Future<void> _showEditGradeDialog(
           classId: grade.classId,
           gradeId: grade.id,
           score: score,
-          comment: comment.isEmpty ? null : comment,
+          gradeType: selectedAssessment.apiGradeType,
+          comment: selectedAssessment.formatCommentForSave(comment),
         );
     ref.invalidate(gradesProvider(grade.classId));
     if (context.mounted) {
@@ -348,8 +386,14 @@ Future<void> _showEditGradeDialog(
 
 class _AddGradeSheet extends ConsumerStatefulWidget {
   final String classId;
-  final Future<void> Function(String, String, ClassCourseModel, double, String?)
-      onSubmit;
+  final Future<void> Function(
+    String,
+    String,
+    ClassCourseModel,
+    GradeAssessmentOption,
+    double,
+    String?,
+  ) onSubmit;
 
   const _AddGradeSheet({required this.classId, required this.onSubmit});
 
@@ -361,6 +405,7 @@ class _AddGradeSheetState extends ConsumerState<_AddGradeSheet> {
   final _formKey = GlobalKey<FormState>();
   String? _studentId;
   String? _courseId;
+  GradeAssessmentOption _assessment = GradeAssessmentOption.devoir1;
   final _valueCtrl = TextEditingController();
   final _commentCtrl = TextEditingController();
   bool _loading = false;
@@ -492,6 +537,25 @@ class _AddGradeSheetState extends ConsumerState<_AddGradeSheet> {
                       ),
               ),
               const SizedBox(height: 12),
+              DropdownButtonFormField<GradeAssessmentOption>(
+                initialValue: _assessment,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: text.assessmentType,
+                  prefixIcon: const Icon(Icons.assignment_outlined),
+                ),
+                items: [
+                  for (final option in GradeAssessmentOption.values)
+                    DropdownMenuItem(
+                      value: option,
+                      child: Text(option.label(text.languageCode)),
+                    ),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => _assessment = value);
+                },
+              ),
+              const SizedBox(height: 12),
               TextFormField(
                 controller: _valueCtrl,
                 keyboardType:
@@ -527,7 +591,10 @@ class _AddGradeSheetState extends ConsumerState<_AddGradeSheet> {
                             student.id,
                             student.fullName,
                             course,
-                            double.parse(_valueCtrl.text.trim()),
+                            _assessment,
+                            double.parse(
+                              _valueCtrl.text.trim().replaceAll(',', '.'),
+                            ),
                             _commentCtrl.text.trim().isEmpty
                                 ? null
                                 : _commentCtrl.text.trim(),
@@ -645,6 +712,7 @@ class _GradesSummary extends StatelessWidget {
 
 class _GradeCard extends StatelessWidget {
   final GradeModel grade;
+  final String? assessmentLabel;
   final int index;
   final bool showStudentName;
   final bool canApprove;
@@ -655,6 +723,7 @@ class _GradeCard extends StatelessWidget {
 
   const _GradeCard({
     required this.grade,
+    this.assessmentLabel,
     required this.index,
     required this.showStudentName,
     required this.canApprove,
@@ -669,6 +738,12 @@ class _GradeCard extends StatelessWidget {
     final text = _GradesText.of(context);
     final colors = context.appColors;
     final tone = _gradeTone(context, grade.scoreOnTwenty);
+    final displayComment = grade.cleanedComment;
+    final assessmentTone = grade.gradeType == 'examen'
+        ? colors.dangerRed
+        : grade.gradeType == 'tp'
+            ? colors.warningAmber
+            : colors.tealAccent;
 
     return _Panel(
       margin: const EdgeInsets.only(bottom: 12),
@@ -685,15 +760,44 @@ class _GradeCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        grade.subject,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurface,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w900,
-                        ),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            grade.subject,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.onSurface,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          if (assessmentLabel != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: assessmentTone.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: assessmentTone.withValues(alpha: 0.35),
+                                ),
+                              ),
+                              child: Text(
+                                assessmentLabel!,
+                                style: TextStyle(
+                                  color: assessmentTone,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -719,15 +823,14 @@ class _GradeCard extends StatelessWidget {
               ],
             ),
           ),
-          if (grade.comment?.isNotEmpty == true || canApprove || canEdit)
-            const Divider(),
-          if (grade.comment?.isNotEmpty == true)
+          if (displayComment != null || canApprove || canEdit) const Divider(),
+          if (displayComment != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: Text(
-                  grade.comment!,
+                  displayComment,
                   style: TextStyle(
                     color: colors.mutedText,
                     height: 1.3,
@@ -1109,6 +1212,8 @@ class _GradesText {
   String get studentId => pick('معرف التلميذ', 'ID eleve', 'Student ID');
   String get studentName => pick('اسم التلميذ', 'Nom eleve', 'Student name');
   String get subject => pick('المادة', 'Matiere', 'Subject');
+  String get assessmentType =>
+      pick('نوع التقييم', "Type d'évaluation", 'Assessment type');
   String get edit => pick('تعديل', 'Modifier', 'Edit');
   String get delete => pick('حذف', 'Supprimer', 'Delete');
   String get editGrade =>

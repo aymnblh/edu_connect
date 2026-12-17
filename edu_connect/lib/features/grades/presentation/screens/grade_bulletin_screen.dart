@@ -8,6 +8,7 @@ import 'package:printing/printing.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shimmer_loading.dart';
+import '../../../grades/data/models/grade_model.dart';
 import '../../../grades/presentation/providers/grades_provider.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import 'package:edu_connect/l10n/app_localizations.dart';
@@ -45,6 +46,7 @@ class GradeBulletinScreen extends ConsumerWidget {
               }
 
               final studentName = studentGrades.first.studentName;
+              final langCode = Localizations.localeOf(context).languageCode;
 
               return Column(
                 children: [
@@ -54,6 +56,8 @@ class GradeBulletinScreen extends ConsumerWidget {
                       itemCount: studentGrades.length,
                       itemBuilder: (ctx, i) {
                         final g = studentGrades[i];
+                        final typeLabel =
+                            g.resolveAssessmentLabel(studentGrades, langCode);
                         return Card(
                           margin: const EdgeInsetsDirectional.only(bottom: 8),
                           child: ListTile(
@@ -70,7 +74,9 @@ class GradeBulletinScreen extends ConsumerWidget {
                               ),
                             ),
                             title: Text(
-                              g.subject,
+                              typeLabel != null
+                                  ? '${g.subject} · $typeLabel'
+                                  : g.subject,
                               style:
                                   const TextStyle(fontWeight: FontWeight.w600),
                             ),
@@ -78,9 +84,9 @@ class GradeBulletinScreen extends ConsumerWidget {
                               '/ ${g.maxValue.toInt()} - Coef. ${_formatCoefficient(g.coefficient)} - ${DateFormat('dd/MM/yyyy').format(g.date)}',
                               textDirection: ui.TextDirection.ltr,
                             ),
-                            trailing: g.comment != null
+                            trailing: g.cleanedComment != null
                                 ? Tooltip(
-                                    message: g.comment!,
+                                    message: g.cleanedComment!,
                                     child: Icon(
                                       Icons.comment_outlined,
                                       color: colors.tealDark,
@@ -116,10 +122,11 @@ class GradeBulletinScreen extends ConsumerWidget {
   Future<void> _generateAndPrint(
     BuildContext context,
     String studentName,
-    List grades,
+    List<GradeModel> grades,
   ) async {
     final l10n = AppLocalizations.of(context)!;
-    final isRtl = Localizations.localeOf(context).languageCode == 'ar';
+    final langCode = Localizations.localeOf(context).languageCode;
+    final isRtl = langCode == 'ar';
 
     final fontData = await rootBundle.load('assets/fonts/Cairo-Regular.ttf');
     final ttf = pw.Font.ttf(fontData);
@@ -169,10 +176,12 @@ class GradeBulletinScreen extends ConsumerWidget {
                     'Coef.',
                     '/Max',
                     'Note',
+                    'نوع التقييم',
                     l10n.subject
                   ]
                 : [
                     l10n.subject,
+                    'Type',
                     'Note',
                     '/Max',
                     'Coef.',
@@ -180,12 +189,14 @@ class GradeBulletinScreen extends ConsumerWidget {
                     'Date'
                   ],
             data: grades.map((g) {
+              final typeLabel = g.resolveAssessmentLabel(grades, langCode) ?? '';
               final row = [
                 g.subject,
+                typeLabel,
                 g.formattedValue,
                 '${g.maxValue.toInt()}',
                 _formatCoefficient(g.coefficient),
-                g.comment ?? '',
+                g.cleanedComment ?? '',
                 DateFormat('dd/MM/yy').format(g.date),
               ];
               return isRtl ? row.reversed.toList() : row;

@@ -12,6 +12,7 @@ class GradesRepository {
     required String subject,
     required double score,
     String? courseId,
+    String? gradeType,
     double maxScore = 20.0,
     String? comment,
   }) async {
@@ -20,6 +21,7 @@ class GradesRepository {
       'student_name': studentName,
       'subject': subject,
       if (courseId != null) 'course_id': courseId,
+      if (gradeType != null) 'grade_type': gradeType,
       'score': score,
       'max_score': maxScore,
       if (comment != null) 'comment': comment,
@@ -52,10 +54,12 @@ class GradesRepository {
     required String classId,
     required String gradeId,
     required double score,
+    String? gradeType,
     String? comment,
   }) async {
     await _api.patch('/classes/$classId/grades/$gradeId', data: {
       'score': score,
+      if (gradeType != null) 'grade_type': gradeType,
       'comment': comment,
     });
   }

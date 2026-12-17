@@ -181,11 +181,23 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   ];
 
   _ScheduleViewMode _viewMode = _ScheduleViewMode.week;
+  bool _viewModeInitialized = false;
   DateTime _anchorDate = DateTime.now();
   _WeekPreset? _presetOverride;
   String? _manualClassId;
 
   bool get _usesDates => _viewMode != _ScheduleViewMode.template;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_viewModeInitialized) {
+      _viewModeInitialized = true;
+      if (MediaQuery.sizeOf(context).width < 600) {
+        _viewMode = _ScheduleViewMode.day;
+      }
+    }
+  }
 
   final ScrollController _vTimeCtrl = ScrollController();
   final ScrollController _vGridCtrl = ScrollController();
@@ -345,6 +357,10 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
       });
     }
 
+    final visibleSlots = (isTeacher && userId.isNotEmpty)
+        ? state.slots.where((s) => s.teacherId == userId).toList()
+        : state.slots;
+
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       drawer: isTopLevel && user != null ? AppDrawer(user: user) : null,
@@ -418,10 +434,10 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                                 ? 'Liez votre enfant à une classe pour consulter son planning.'
                                 : 'Aucune classe disponible pour le moment.',
                           )
-                        : state.slots.isEmpty
+                        : visibleSlots.isEmpty
                             ? _emptyState(
-                                subtitle: isTeacherUnified
-                                    ? 'Aucun cours ne vous est encore attribué dans le planning.'
+                                subtitle: isTeacher
+                                    ? 'Aucun cours ne vous est encore attribué dans ce planning.'
                                     : canManage
                                         ? 'La direction peut ajouter des créneaux via le bouton +'
                                         : 'Le planning de cette classe n\'a pas encore été publié.',
@@ -430,7 +446,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                                 context,
                                 ref,
                                 effectiveKey: effectiveKey,
-                                state: state,
+                                slots: visibleSlots,
                                 canManage: canManage,
                                 isTeacher: isTeacher,
                                 isTeacherUnified: isTeacherUnified,
@@ -476,14 +492,15 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     BuildContext context,
     WidgetRef ref, {
     required String effectiveKey,
-    required ScheduleState state,
+    required List<ScheduleSlotModel> slots,
     required bool canManage,
     required bool isTeacher,
     required bool isTeacherUnified,
     required String userId,
   }) {
     final colors = context.appColors;
-    final slots = state.slots;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isCompactPhone = screenWidth < 600;
     final preset = _presetOverride ?? _inferPreset(slots);
     final columns = _buildColumns(slots, preset);
     final todayIso = DateFormat('yyyy-MM-dd').format(DateTime.now());
@@ -506,9 +523,13 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     }
     minHour = minHour.clamp(6, 20);
     maxHour = maxHour.clamp(minHour + 4, 22);
-    const double hourHeight = 72.0;
-    const double timeColWidth = 56.0;
-    const double dayColWidth = 148.0;
+    final double hourHeight = isCompactPhone ? 54.0 : 72.0;
+    final double timeColWidth = isCompactPhone ? 38.0 : 56.0;
+    final double availableForDays =
+        (screenWidth.clamp(320.0, 1000.0) - timeColWidth);
+    final double dayColWidth = isCompactPhone && columns.isNotEmpty
+        ? (availableForDays / columns.length).clamp(64.0, 148.0)
+        : 148.0;
     final totalHeight = (maxHour - minHour) * hourHeight;
 
     final semesterName = slots
@@ -547,40 +568,48 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
         // Trimester fixed banner + controls
         Container(
           color: colors.cardBg,
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          padding: EdgeInsets.fromLTRB(
+            isCompactPhone ? 10 : 12,
+            isCompactPhone ? 6 : 10,
+            isCompactPhone ? 10 : 12,
+            isCompactPhone ? 6 : 10,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: colors.tealDark.withValues(alpha: 0.09),
-                  borderRadius: BorderRadius.circular(10),
-                  border:
-                      Border.all(color: colors.tealDark.withValues(alpha: 0.2)),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.event_repeat, size: 16, color: colors.tealDark),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        semesterName != null
-                            ? 'Planning fixe — $semesterName (identique chaque semaine)'
-                            : 'Planning fixe — Toute l\'année (identique chaque semaine)',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: colors.tealDark,
+              if (!isCompactPhone) ...[
+                Container(
+                  width: double.infinity,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: colors.tealDark.withValues(alpha: 0.09),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                        color: colors.tealDark.withValues(alpha: 0.2)),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.event_repeat,
+                          size: 16, color: colors.tealDark),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          semesterName != null
+                              ? 'Planning fixe — $semesterName (identique chaque semaine)'
+                              : 'Planning fixe — Toute l\'année (identique chaque semaine)',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: colors.tealDark,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
+                const SizedBox(height: 8),
+              ],
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -684,7 +713,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                   ],
                 ),
               ),
-              if (legendEntries.isNotEmpty) ...[
+              if (!isCompactPhone && legendEntries.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -803,9 +832,9 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                         ),
                       ),
                       child: Text(
-                        'Heure',
+                        isCompactPhone ? 'H' : 'Heure',
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: isCompactPhone ? 10 : 11,
                           fontWeight: FontWeight.w700,
                           color: colors.mutedText,
                         ),
@@ -829,9 +858,11 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                                 ),
                               ),
                               child: Text(
-                                '${h.toString().padLeft(2, '0')}:00',
+                                isCompactPhone
+                                    ? '${h.toString().padLeft(2, '0')}h'
+                                    : '${h.toString().padLeft(2, '0')}:00',
                                 style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: isCompactPhone ? 10 : 11,
                                   fontWeight: FontWeight.w700,
                                   color: colors.mutedText,
                                 ),
@@ -1336,6 +1367,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                 cancellation: cancellation,
                 isReplacement: false,
                 showClassName: isTeacherUnified,
+                compact: colWidth < 95,
                 onTap: () {
                   if (canManage) {
                     _showSlotOptions(
@@ -1383,6 +1415,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                 cancellation: entry.c,
                 isReplacement: true,
                 showClassName: isTeacherUnified,
+                compact: colWidth < 95,
                 onTap: () {
                   if (canEditThis) {
                     _showCancelDialog(
@@ -1617,6 +1650,7 @@ class _GridSlotCard extends StatelessWidget {
   final CancellationModel? cancellation;
   final bool isReplacement;
   final bool showClassName;
+  final bool compact;
   final VoidCallback onTap;
 
   const _GridSlotCard({
@@ -1624,6 +1658,7 @@ class _GridSlotCard extends StatelessWidget {
     required this.cancellation,
     required this.isReplacement,
     this.showClassName = false,
+    this.compact = false,
     required this.onTap,
   });
 
@@ -1657,21 +1692,24 @@ class _GridSlotCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(8),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 3 : 6,
+            vertical: compact ? 2 : 5,
+          ),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(compact ? 6 : 8),
             border: Border.all(color: border, width: isReplacement ? 1.5 : 1),
           ),
           child: Row(
             children: [
               Container(
-                width: 3.5,
+                width: compact ? 2.5 : 3.5,
                 decoration: BoxDecoration(
                   color: accent,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              const SizedBox(width: 5),
+              SizedBox(width: compact ? 3 : 5),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1681,11 +1719,11 @@ class _GridSlotCard extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            '$startStr–$endStr',
+                            compact ? startStr : '$startStr–$endStr',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: compact ? 8.5 : 10,
                               fontWeight: FontWeight.w700,
                               color: textColor.withValues(alpha: 0.85),
                             ),
@@ -1694,16 +1732,18 @@ class _GridSlotCard extends StatelessWidget {
                         if (isCancelled || isReplacement)
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 4, vertical: 1),
+                                horizontal: 3, vertical: 1),
                             decoration: BoxDecoration(
                               color: accent,
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
-                              isReplacement ? 'REMPL.' : 'ABSENT',
+                              compact
+                                  ? (isReplacement ? 'R' : 'A')
+                                  : (isReplacement ? 'REMPL.' : 'ABSENT'),
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 8.5,
+                                fontSize: 8,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
@@ -1715,9 +1755,10 @@ class _GridSlotCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: compact ? 9.5 : 11.5,
                         fontWeight: FontWeight.w800,
                         color: textColor,
+                        height: compact ? 1.1 : null,
                         decoration:
                             isCancelled ? TextDecoration.lineThrough : null,
                       ),
@@ -1728,7 +1769,7 @@ class _GridSlotCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: compact ? 8.5 : 10,
                           fontWeight: FontWeight.w700,
                           color: colors.successGreen,
                         ),
@@ -1739,7 +1780,7 @@ class _GridSlotCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: compact ? 8.5 : 10,
                           color: textColor.withValues(alpha: 0.85),
                         ),
                       )
@@ -1756,7 +1797,7 @@ class _GridSlotCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: compact ? 8.5 : 10,
                           color: textColor.withValues(alpha: 0.8),
                         ),
                       ),

@@ -34,6 +34,7 @@ class GradesNotifier extends StateNotifier<AsyncValue<void>> {
     required String subject,
     required double value,
     String? courseId,
+    String? gradeType,
     String? comment,
   }) async {
     state = const AsyncValue.loading();
@@ -44,6 +45,7 @@ class GradesNotifier extends StateNotifier<AsyncValue<void>> {
         studentName: studentName,
         subject: subject,
         courseId: courseId,
+        gradeType: gradeType,
         score: value,
         comment: comment,
       );
