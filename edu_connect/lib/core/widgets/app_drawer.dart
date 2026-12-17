@@ -54,6 +54,12 @@ class AppDrawer extends ConsumerWidget {
                       label: l10n.classList,
                       onTap: () => _go(context, '/classes'),
                     ),
+                  if (user.isTeacher || user.isParent)
+                    _DrawerItem(
+                      icon: Icons.calendar_view_week_outlined,
+                      label: text.schedule,
+                      onTap: () => _go(context, '/schedule'),
+                    ),
                   if (user.isAdmin && !user.isSystemAdmin)
                     _DrawerItem(
                       icon: Icons.add_circle_outline,
@@ -249,12 +255,16 @@ class _DrawerPalette {
   factory _DrawerPalette.of(BuildContext context) {
     final theme = Theme.of(context);
     final colors = context.appColors;
-    final foreground = theme.brightness == Brightness.dark
+    final isDark = theme.brightness == Brightness.dark;
+    final foreground = isDark
         ? theme.colorScheme.onSurface
         : theme.colorScheme.onPrimary;
+    final background = isDark
+        ? const Color(0xFF0F172A)
+        : colors.tealDark;
 
     return _DrawerPalette(
-      background: colors.tealDark,
+      background: background,
       panel: foreground.withValues(alpha: 0.10),
       line: foreground.withValues(alpha: 0.14),
       active: foreground.withValues(alpha: 0.97),
@@ -504,6 +514,7 @@ class _DrawerText {
         'Gestion',
         'Management',
       );
+  String get schedule => pick('الجدول الزمني', 'Planning', 'Schedule');
   String get direction => pick(
         '\u0627\u0644\u0625\u062f\u0627\u0631\u0629',
         'Direction',

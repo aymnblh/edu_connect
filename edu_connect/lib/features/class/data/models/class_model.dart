@@ -26,12 +26,13 @@ class ClassModel {
 
   factory ClassModel.fromJson(Map<String, dynamic> json) {
     return ClassModel(
-      id: json['id'] as String,
-      schoolId: json['school_id'] as String,
-      name: json['name'] as String,
+      id: json['id'] as String? ?? '',
+      schoolId: json['school_id'] as String? ?? '',
+      name: json['name'] as String? ?? '',
       subject: json['subject'] as String?,
-      joinCode: json['join_code'] as String,
-      createdAt: DateTime.parse(json['created_at'] as String),
+      joinCode: json['join_code'] as String? ?? '',
+      createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ??
+          DateTime.now(),
       teachers: (json['teachers'] as List<dynamic>?)
               ?.map((e) => UserModel.fromJson(e as Map<String, dynamic>))
               .toList() ??

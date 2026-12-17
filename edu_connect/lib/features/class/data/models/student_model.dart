@@ -21,16 +21,17 @@ class StudentModel {
 
   factory StudentModel.fromJson(Map<String, dynamic> json) {
     return StudentModel(
-      id: json['id'] as String,
-      schoolId: json['school_id'] as String,
+      id: json['id'] as String? ?? '',
+      schoolId: json['school_id'] as String? ?? '',
       studentId: json['student_id'] as String?,
       linkingPin: json['linking_pin'] as String?,
-      fullName: json['full_name'] as String,
+      fullName: json['full_name'] as String? ?? '',
       parents: (json['parents'] as List<dynamic>?)
               ?.map((e) => UserModel.fromJson(e as Map<String, dynamic>))
               .toList() ??
           [],
-      createdAt: DateTime.parse(json['created_at'] as String),
+      createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ??
+          DateTime.now(),
     );
   }
 

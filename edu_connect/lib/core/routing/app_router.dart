@@ -14,6 +14,7 @@ import '../../features/auth/presentation/screens/complete_profile_screen.dart';
 import '../../features/class/presentation/screens/class_list_screen.dart';
 import '../../features/class/presentation/screens/create_class_screen.dart';
 import '../../features/class/presentation/screens/join_class_screen.dart';
+import '../../features/schedule/presentation/screens/schedule_screen.dart';
 import '../../features/chat/presentation/screens/chat_screen.dart';
 import '../../features/attendance/presentation/screens/mark_attendance_screen.dart';
 import '../../features/attendance/presentation/screens/class_attendance_history_screen.dart';
@@ -407,6 +408,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/meetings',
         name: 'meetings',
         builder: (ctx, state) => const MeetingsScreen(),
+      ),
+      GoRoute(
+        path: '/schedule',
+        name: 'schedule',
+        builder: (ctx, state) => const ScheduleScreen(),
       ),
       GoRoute(
         path: '/report-cards',
