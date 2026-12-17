@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/localization/locale_provider.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_drawer.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -12,7 +11,10 @@ import '../../data/repositories/schedule_repository.dart';
 enum _ScheduleViewMode { day, week }
 
 class ScheduleScreen extends ConsumerStatefulWidget {
-  const ScheduleScreen({super.key});
+  final String? classId;
+  final String? className;
+
+  const ScheduleScreen({super.key, this.classId, this.className});
 
   @override
   ConsumerState<ScheduleScreen> createState() => _ScheduleScreenState();
@@ -45,7 +47,17 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
         return;
       }
 
-      if (user.isTeacher) {
+      if (widget.classId != null) {
+        _selectedClassId = widget.classId;
+        final slots = await ref
+            .read(scheduleRepositoryProvider)
+            .getClassSchedule(widget.classId!);
+        if (!mounted) return;
+        setState(() {
+          _slots = slots;
+          _loading = false;
+        });
+      } else if (user.isTeacher) {
         final slots =
             await ref.read(scheduleRepositoryProvider).getMyTeacherSchedule();
         if (!mounted) return;
@@ -54,7 +66,8 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
           _loading = false;
         });
       } else {
-        final classes = await ref.read(classRepositoryProvider).getClasses();
+        final classes =
+            await ref.read(classRepositoryProvider).getClassesForUser().first;
         if (!mounted) return;
         _parentClasses = classes;
         if (classes.isEmpty) {
@@ -107,7 +120,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   }
 
   String _dayLabel(BuildContext context, int day) {
-    final lang = ref.read(localeProvider).languageCode;
+    final lang = Localizations.localeOf(context).languageCode;
     const ar = [
       'الأحد',
       'الإثنين',
@@ -142,7 +155,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   }
 
   String _t(String ar, String fr, String en) {
-    final lang = ref.read(localeProvider).languageCode;
+    final lang = Localizations.localeOf(context).languageCode;
     if (lang == 'ar') return ar;
     if (lang == 'en') return en;
     return fr;
